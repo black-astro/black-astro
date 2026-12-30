@@ -101,6 +101,13 @@ for (const g of GUIDES) {
   if (/lx-resume|lx-done|이 절을 읽었습니다/.test(html))
     err.push('읽음 표시 · 이어 읽기 기능이 남아 있음 (2026-12 에 뺀 기능)')
 
+  // 휴대폰 전용 배치 — 10-mobile(.css .js) 과 그림 배치(95-mfig.js) 가 함께 있어야 한다
+  if (!html.includes('window.LX_MF = {') || !html.includes('LX.mobileAll') || !html.includes('html.lx-m body{'))
+    err.push('휴대폰 배치가 빠짐 → parts.json 에 10-mobile.css · 95-mfig.js · 10-mobile.js 를 넣을 것')
+  // 색칠 규칙이 아무 데서나 ; 를 주석으로 잡으면 &lt; 의 ; 까지 잡아 <VirtualHost 가 <;VirtualHost 로 바뀐다
+  if (html.includes('|;[^\\\\n]*"'))
+    err.push('conf 색칠 규칙이 &lt; 를 깨뜨림 → ; 주석은 줄 맨 앞에서만 찾을 것')
+
   // 검색 하이라이트 — 이스케이프한 뒤에 찾으면 엔티티·태그가 쪼개진다
   if (html.includes('let out = fEsc(text);'))
     err.push('fMark 가 이스케이프 뒤에 매칭 → 검색 결과 HTML 이 깨진다')

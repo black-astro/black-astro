@@ -20,6 +20,21 @@ node guide-src/tools/fixcut.mjs guide-src/<가이드>/parts/panes
 
 다이어그램을 새로 넣었다면 **④ → ① 순서**로 돌리는 것이 가장 빠릅니다.
 
+## 휴대폰 그림 배치 (mobilefigs) — 그림을 고치거나 더했으면 꼭 한 번
+
+```bash
+node guide-src/build.mjs java && node guide-src/tools/mobilefigs.mjs java && node guide-src/build.mjs java
+node guide-src/tools/mobilefigs.mjs --check      # 배치 없는 그림 수만 확인
+```
+
+PC 용 그림(폭 680)을 휴대폰에서 줄이면 글자가 6px 가 됩니다. 이 도구가 크롬으로 글자 폭을 실제로 재서
+**읽는 순서대로 세로로 다시 놓는 배치**를 만들고 `<가이드>/parts/js/95-mfig.js` 에 적습니다(손으로 고치지 않음).
+SVG 원본은 하나만 관리하면 됩니다. 크롬이 필요하고, 안 돌리면 새 그림은 휴대폰에서 옆으로 밀어 보는 모양으로 나옵니다.
+
+- 상자는 글 상자로, 화살표는 ↓ 로, 마름모 판단 흐름도는 질문 → "예 →" 답 짝으로 바뀝니다. 그래프·표·타임라인은 자르지 않습니다.
+- 자동 배치가 어색하면 원본에 자를 자리를 적습니다: `<svg data-mcut="340">` (x=340 에서 잘라 위아래로), `data-mcut="230,450"` (세 토막), `data-mcut="0"` (통째로). PC 화면은 바뀌지 않습니다.
+- 화면 쪽 코드는 `shared/js/10-mobile.js`, 모양은 `shared/css/10-mobile.css`. 규칙은 모두 `html.lx-m` 아래에만 둡니다(폭 760 이하 또는 눕힌 휴대폰). PC 는 건드리지 않습니다.
+
 ## svgcheck 가 잡는 것
 
 | 코드 | 뜻 |

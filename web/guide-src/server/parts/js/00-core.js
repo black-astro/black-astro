@@ -74,7 +74,8 @@ const HL_SPEC = {
     varRe: "\\$\\{?[A-Za-z_]\\w*\\}?",
   },
   conf: {
-    com: "#[^\\n]*|;[^\\n]*",
+    /* ini 의 ; 주석은 줄 맨 앞에서만 — 아무 데서나 찾으면 &lt; 의 ; 까지 잡아 <VirtualHost 가 <;VirtualHost 로 깨진다 */
+    com: "#[^\\n]*|(?:^|\\n)[ \\t]*;[^\\n]*",
     str: "'[^'\\n]*'|\"[^\"\\n]*\"",
     kw: "server|http|events|stream|upstream|location|include|listen|server_name|root|index|" +
         "proxy_pass|proxy_set_header|proxy_http_version|proxy_read_timeout|proxy_connect_timeout|" +
