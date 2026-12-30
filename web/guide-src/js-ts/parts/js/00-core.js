@@ -370,7 +370,7 @@ const SEC_KW = {
   sm09:"이미지 image width height lazy loading AVIF WebP srcset sizes fetchpriority 폰트 글꼴 font-display unicode-range 코드분할 dynamic import 번들",
   sm10:"메모리 누수 memory leak heap snapshot 스냅샷 detached dom 분리된 리스너 타이머 setInterval 캐시 AbortController WeakMap retainers GC revokeObjectURL",
   sm11:"LCP INP CLS core web vitals 2.5초 200ms 0.1 web-vitals 측정 performance.measure RUM CrUX pagespeed p75 실사용자",
-  sm12:"점검표 체크리스트 증상 해결 느려요 끊겨요 밀려요 ai 질문 프롬프트 챗gpt 클로드 물어보기 디버깅 순서",
+  sm12:"점검표 체크리스트 증상 해결 느려요 끊겨요 밀려요 확인 포인트 디버깅 순서 재는 법",
 };
 let FIDX = null;
 

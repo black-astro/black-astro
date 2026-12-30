@@ -16,7 +16,7 @@
     front:["웹서버만 클라우드",{ web:"cloud", was:"pc1", db:"pc1" },"out"],
     cloud:["전부 클라우드",{ web:"cloud", was:"cloud", db:"cloud" },"out"]
   };
-  const OPT = ["fw","vpn","bak","two"], TLS = { none:"HTTP 그대로", app:"HTTP + 직접 암호화", self:"사내 자체 인증서", le:"Let's Encrypt 무료 인증서", paid:"유료 인증서" };
+  const OPT = ["fw","vpn","bak","two"];
   const S = { at:{ web:null, was:null, db:null }, sel:null, dragged:0 };
   const say = t => { $id("planSay").textContent = t; };
   const opt = k => $id("plan-" + k).checked, who = () => board.querySelector('[name="planWho"]:checked').value;
@@ -119,7 +119,7 @@
     }
     if (front && md === "paid"){
       add("good", "회사 확인과 기술 지원이 딸린 HTTPS입니다", "암호화 세기는 무료와 같습니다. 회사 이름 확인(OV·EV)이나 지원 창구가 필요할 때 고릅니다." + (web ? "" : " 웹서버가 없으니 인증서는 WAS 설정에 직접 넣습니다."));
-      add("care", "유료도 1년짜리가 아닙니다", "2026년 3월 15일부터 최장 200일, 2027년 3월 15일부터 100일입니다. 1년 상품을 사도 중간에 다시 발급해 바꿔 달아야 합니다. 중간 인증서까지 합쳐서 설치하고, 자동 갱신을 지원하는지 사기 전에 물어보세요.");
+      add("care", "유료도 1년짜리가 아닙니다", "2026년 3월 15일부터 최장 200일, 2027년 3월 15일부터 100일입니다. 1년 상품을 사도 중간에 다시 발급해 바꿔 달아야 합니다. 중간 인증서까지 합쳐서 설치하고, 자동 갱신을 지원하는지 사기 전에 확인하세요.");
       if (!out && home(front)) add("care", "사내 주소에는 유료 인증서도 나오지 않습니다", "192.168 로 시작하는 주소나 .internal 이름은 공인 발급소가 확인할 수 없습니다. 회사 도메인 아래 이름(intra.우리도메인.com)으로 신청하세요.");
     }
 
@@ -189,7 +189,8 @@
   const NM = { fix:"꼭 고치기", care:"조심", good:"좋은 점" };
   function check(move){
     if (!Object.values(S.at).some(Boolean)){ $id("planOut").hidden = true; say("조각을 하나 이상 놓은 뒤 확인하세요."); return; }
-    const J = judge(), cnt = l => J.R.filter(r => r[0] === l).length, list = Object.keys(PART).map(k => PART[k][0] + (S.at[k] ? "는 " + PLACE[S.at[k]] : " 없음")).join(", ");
+    const J = judge(), cnt = l => J.R.filter(r => r[0] === l).length,
+      list = Object.keys(PART).map(k => PART[k][0] + (S.at[k] ? "는 " + PLACE[S.at[k]] : " 없음")).join(", ");
     $id("planName").textContent = list; $id("planFit").textContent = J.fit;
     $id("planFlow").innerHTML = J.hop.some(h => h[2] !== "adm") ? "<li><b>" + J.hop[0][0] + "<small>" + (J.out ? "회사 안팎" : "브라우저") + "</small></b></li>" + J.hop.filter(h => h[2] !== "adm").map(h => { const [n, at] = h[1].split(" · "); return '<li class="' + h[2] + '"><span><i>' + NET[h[2]].replace(/\(.*/, "") + "</i><i>" + h[3] + "번</i></span><b>" + n + "<small>" + at + "</small></b></li>"; }).join("") : "<li><b>이어진 길이 없습니다</b></li>";
     $id("planAddr").innerHTML = "<div><dt>주소창에 칠 것</dt><dd><code>" + J.url + "</code></dd></div>" + (J.dbUrl ? "<div><dt>WAS 설정의 DB 주소</dt><dd><code>" + J.dbUrl + "</code></dd></div>" : "");
@@ -197,9 +198,6 @@
     $id("planPorts").innerHTML = J.hop.map(h => "<tr><td>" + h[0] + "</td><td>" + h[1] + "</td><td>" + h[3] + "</td><td>" + h[4] + "</td></tr>").join("");
     $id("planImg").src = "img/plan-" + J.img + ".webp"; $id("planImg").alt = { one:"컴퓨터 한 대 안에 화면, 처리, 자료 세 역할이 함께 들어 있고 노트북들이 이어진 그림", was:"회사 건물 안에서 노트북 세 대가 업무 프로그램이 든 컴퓨터 한 대에 이어진 그림", split:"회사 건물 안에서 화면과 처리를 맡은 컴퓨터와 자물쇠가 달린 자료 컴퓨터가 이어진 그림", hybrid:"회사 건물 속 컴퓨터와 구름 속 서버들이 자물쇠가 달린 통로로 이어진 그림", cloud:"구름 안에 세 역할이 모두 있고 회사, 집, 휴대폰이 이어진 그림" }[J.img];
     $id("planFwBox").hidden = !J.cmd.length; $id("planFw").textContent = ""; J.cmd.forEach(c => { const p = document.createElement("pre"); p.className = "lab-mono"; p.tabIndex = 0; p.textContent = c; $id("planFw").appendChild(p); });
-    const on = OPT.filter(opt).map(k => $id("plan-" + k).parentElement.textContent.trim());
-    $id("planAsk").value = "나는 서버를 처음 만드는 비개발자입니다. 아래 구성으로 만들고 싶습니다.\n- 배치: " + list + "\n- 쓰는 사람: " + (J.out ? "회사 밖에서도 접속" : "회사 사람만") + "\n- 통신 보호: " + TLS[mode()] + "\n- 원격 데스크톱(RDP): " + $id("plan-rdp").selectedOptions[0].textContent + ", 공유 폴더(SMB): " + $id("plan-smb").selectedOptions[0].textContent + "\n- 갖춘 것: " + (on.join(", ") || "아직 없음") +
-      "\n- 걱정되는 점: " + (J.R.filter(r => r[0] === "fix").map(r => r[1]).join(" / ") || "특별히 없음") + "\n\n이 구성이 맞는지 먼저 봐 주고, 더 단순한 방법이 있으면 알려 주세요. 그다음 설치 순서를 한 단계씩, 단계마다 '잘 됐는지 확인하는 방법'과 함께 알려 주세요. 비밀번호나 실제 IP가 필요하면 묻지 말고 자리 표시로 적어 주세요.";
     $id("planOut").hidden = false;
     say(cnt("fix") ? "꼭 고칠 것 " + cnt("fix") + "개, 조심할 것 " + cnt("care") + "개가 있습니다." : "꼭 고칠 것은 없습니다. 조심할 것 " + cnt("care") + "개를 읽어 보세요.");
     if (move) $id("planOut").scrollIntoView({ block:"nearest", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -208,11 +206,6 @@
     const b = e.currentTarget, x = [...$id("planFw").children].map(p => p.textContent).join("\n\n\n"); let ok = true;
     try { await navigator.clipboard.writeText(x); } catch(err){ const r = document.createRange(); r.selectNodeContents($id("planFw")); const g = getSelection(); g.removeAllRanges(); g.addRange(r); ok = document.execCommand("copy"); }
     b.textContent = ok ? "복사했습니다" : "직접 복사해 주세요"; setTimeout(() => { b.textContent = "명령 복사"; }, 1800);
-  };
-  $id("planCopy").onclick = async e => {
-    const t = $id("planAsk"), b = e.currentTarget; let ok = true;
-    try { await navigator.clipboard.writeText(t.value); } catch(err){ t.focus(); t.select(); ok = document.execCommand("copy"); }
-    b.textContent = ok ? "복사했습니다" : "직접 복사해 주세요"; setTimeout(() => { b.textContent = "질문 복사"; }, 1800);
   };
   paint();
 })();

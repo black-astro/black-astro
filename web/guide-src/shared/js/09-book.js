@@ -1,26 +1,47 @@
 /* ================================================================
-   교재 레이어 (2026-12) — 번호 · 현재 위치 · 북마크 · 장 이동 · 전문가 팁 · AI 에게 물어보기
+   교재 레이어 (2026-12) — 번호 · 현재 위치 · 북마크 · 장 이동 · 전문가 팁 · 확인할 점
    ----------------------------------------------------------------
    ① 절 5 → 소절 5.1 → 그림 5-1 번호, 제목의 장식(이모지 · 난이도 알약) 정리
    ② 오른쪽 목차: 지금 읽는 절과 소절 강조, 머리글의 현재 위치
    ③ 북마크 · 이전/다음 장 · 코드 줄 번호 · 숫자 열 오른쪽 맞춤
    ④ window.LX_PRO(js/86-pro.js) → 절 끝 "더 알아보기"(접힘)
-   ⑤ 절 · 코드마다 AI 에게 물어볼 문장. 외부로는 아무것도 보내지 않는다(복사 · 링크 열기만).
+   ⑤ 절 끝 "확인할 점": 본문의 주의 · 요령에서 문장으로 된 것만 골라 2~3줄로 다시 보여 준다.
    07-study.js 뒤에 로드된다.
    ================================================================ */
 (function book(){
   const Q = (s, r) => (r || document).querySelector(s);
   const QA = (s, r) => Array.from((r || document).querySelectorAll(s));
   const LX = window.LX || {}, H = document.documentElement, P = LX.P || {}, ST = LX.study || {};
-  const GUIDE = LX.guide || "guide";
-  const NAME = { java:"자바", kotlin:"코틀린", python:"파이썬", "js-ts":"자바스크립트 · 타입스크립트", csharp:"C# · 유니티", cpp:"C++", c:"C 언어 · 임베디드",
-    rust:"러스트", db:"데이터베이스", server:"웹 서버 · 서버 구축", cs:"컴퓨터 과학 기초" }[GUIDE] || document.title;
   const PRO = window.LX_PRO || {};
   const CH = LX.chapters || [];
   const clean = s => (s || "").replace(/\s+/g, " ").trim();
   const EMO = /^[\s\u200d\ufe0f]*(?:(?:\p{Extended_Pictographic}|\p{Regional_Indicator})[\ufe0f\u200d\u{1F3FB}-\u{1F3FF}]*)+\s*/u;
   // 제목 맨 앞의 장식 이모지만 뗀다. ©·™·숫자처럼 글자인 것은 정규식에 걸리지 않게 첫 텍스트에서만.
   const plain = el => { const t = el && el.firstChild; if (t && t.nodeType === 3 && EMO.test(t.data) && !/^\s*[©®™↔↕▶◀]/.test(t.data)) t.data = t.data.replace(EMO, ""); };
+
+  /* ---------- ⑤ 확인할 점 ----------
+     주의(warn) → 요령(tip) → 참고 순으로 고른다. 제목이 이미 문장이면 그대로, 짧은 이름표면 바로 뒤 첫 문장을 붙인다.
+     다른 탭 안내나 되묻는 제목은 확인할 점이 아니므로 뺀다. */
+  const SENT = /(?:니다|세요|어요|아요|에요|예요|이다|한다|된다|없다|있다|않기|하기|두기|쓰기|금지|필수)$/;
+  // 앞뒤 문맥이 없으면 뜻을 알 수 없는 말(이것 · 여기 · ②)과 안내문
+  const VAGUE = /탭[에으을이은]|섹션|다음 단계|다음 갈|가이드|이 문서|[①-⑳]|(?:^|\s)(?:이게|이건|이걸|이것|이거|그게|그건|그걸|그것|여기|이렇게|그렇게|둘 다|이래도|순서도)|^(?:이|그|저|위|아래|앞) |— (?:이|그|위|아래) |귀찮아/;
+  function points(s){
+    const o = [];
+    QA(".note", s).forEach(n => {
+      const c = n.cloneNode(true); QA(".lx-say, .lvl", c).forEach(x => x.remove());
+      const b = c.firstElementChild; if (!b || b.tagName !== "B" || n.closest(".stage, details") || clean(b.previousSibling?.textContent)) return;
+      const raw = clean(b.textContent), h = raw.replace(EMO, "").replace(/[.:]$/, ""), r = clean(c.textContent).slice(raw.length).trim();
+      let t = "";
+      if (SENT.test(h) && h.length >= 11 && h.length <= 64) t = h;
+      else if (h.length > 2 && h.length <= 22 && !/[?？]$/.test(h) && /^[—–:]/.test(r)){
+        const m = r.replace(/^[—–:\s]+/, "").match(/^.{8,72}?(?:니다|세요|어요|아요|에요|예요)(?=[.!](?:\s|$))/);
+        if (m) t = h + " — " + m[0];
+      }
+      if (!t || VAGUE.test(t) || o.some(x => x[1] === t)) return;
+      o.push([/\bwarn\b/.test(n.className) ? 0 : /\btip\b/.test(n.className) ? 1 : 2, t]);
+    });
+    return o.sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x[1]);
+  }
 
   /* ---------- ① 장 머리 · 절 번호 ---------- */
   QA("main .pane").forEach(pane => {
@@ -55,6 +76,12 @@
         plain(b); e.appendChild(bd);
       });
       const foot = Q(":scope > .lx-foot", s), p = PRO[s.id];
+      const pts = foot ? points(s) : [];
+      if (pts.length > 1){
+        const u = document.createElement("div"); u.className = "lx-pts"; u.innerHTML = "<b>확인할 점</b><ul></ul>";
+        pts.forEach(t => { const li = document.createElement("li"); li.textContent = t; u.lastChild.appendChild(li); });
+        foot.before(u);
+      }
       if (p && p.t && p.d && foot){
         const a = document.createElement("details"); a.className = "lx-pro";
         a.innerHTML = '<summary><span class="hd">더 알아보기</span> <span class="tt"></span></summary><p>' + p.d + "</p>";
@@ -65,7 +92,6 @@
         }
         foot.before(a);
       }
-      foot?.insertAdjacentHTML("afterbegin", '<div class="lx-ask"><span>AI에게 물어보기</span><button type="button" data-ai="b">쉽게 설명</button><button type="button" data-ai="f">따라 하기</button><button type="button" data-ai="x">실무로 깊게</button></div>');
     });
     // 이전 장 · 다음 장
     if (c){
@@ -208,73 +234,4 @@
   paintBm();
   addEventListener("load", () => { where(); tidy(Q("main .pane.on")); });
   addEventListener("beforeprint", () => QA("main .pane.on .rv").forEach(x => x.classList.add("in")));
-
-  /* ---------- ④ AI 에게 물어보기 ---------- */
-  const LV = [["b", "쉽게 설명", "처음이에요"], ["f", "따라 하기", "직접 해 볼래요"], ["x", "실무로 깊게", "이미 써 봤어요"]];
-  const codeOf = p => { const c = Q("code", p) || p; const t = c.textContent.trim(); return t.length > 1400 ? t.slice(0, 1400) + "\n…(뒷부분 생략)" : t; };
-  function titleOf(s){
-    const h = Q(".sec-head h2", s); if (!h) return s.id;
-    const c = h.cloneNode(true); QA(".lvl", c).forEach(x => x.remove()); return clean(c.textContent);
-  }
-  function prompt(lv, s, pre){
-    const title = titleOf(s), ez = clean(Q(".ez .bd", s)?.textContent), lead = clean(Q(".sec-head .lead", s)?.textContent);
-    const code = pre || Q("pre.code", s), lang = code?.dataset.lang || "";
-    const block = code ? "\n\n예제 코드\n```" + lang + "\n" + codeOf(code) + "\n```" : "";
-    const about = '"' + NAME + '" 교재에서 "' + title + '" 부분을 읽고 있습니다.' + (ez || lead ? "\n교재의 요점: " + (ez || lead) : "");
-    if (lv === "b") return "저는 프로그래밍을 처음 배우는 사람입니다. " + about + (pre ? block : "") +
-      "\n\n이렇게 도와주세요.\n1. 전문 용어를 쓰지 말고 일상생활에 빗대어 설명해 주세요.\n" +
-      (pre ? "2. 코드를 한 줄씩, 무슨 일을 하는지 쉬운 말로 풀어 주세요.\n" : "2. 꼭 알아야 할 낱말 3개만 골라 뜻을 알려 주세요.\n") +
-      "3. 제가 이해했는지 확인할 쉬운 질문을 한 번에 하나씩, 모두 3개 내 주세요. 제가 답하면 맞는지 알려 주고 다음으로 넘어가 주세요.";
-    if (lv === "f") return about + " 제 컴퓨터에서 직접 따라 해 보고 싶습니다.\n제 환경: Windows 11 (다르면 여기를 고쳐 주세요)" + block +
-      "\n\n이렇게 도와주세요.\n1. 필요한 프로그램 설치부터 한 단계씩 알려 주세요. 한 단계가 끝나면 멈추고, 제가 \"됐어요\"라고 하면 다음 단계로 가 주세요.\n" +
-      "2. 명령어나 코드마다 무슨 뜻인지 한 줄로 덧붙여 주세요.\n3. 단계마다 \"이렇게 나오면 성공\"인 화면을 알려 주세요.\n4. 오류가 나면 메시지를 붙여 넣겠습니다. 원인과 고치는 방법을 알려 주세요.";
-    return about + " 실무 경험이 있는 개발자 기준으로 답해 주세요." + block +
-      "\n\n1. 이 방식의 한계와 대안을 비교하고, 언제 무엇을 고를지 기준을 알려 주세요.\n2. 운영에서 실제로 문제가 되는 상황과 미리 알아채는 방법(지표 · 로그 · 명령)을 알려 주세요.\n" +
-      "3. 숙련자도 잘 모르는 표준 기능이나 옵션이 있으면 버전과 함께 알려 주세요.\n4. 주장마다 공식 문서 링크를 붙이고, 확실하지 않은 것은 확실하지 않다고 적어 주세요.";
-  }
-  let dlg = null, cur = { s:null, pre:null, lv:"b" };
-  function build(){
-    dlg = document.createElement("dialog");
-    dlg.className = "lx-aibox"; dlg.setAttribute("aria-label", "AI에게 물어보기");
-    dlg.innerHTML = '<div class="top"><div><h5>AI에게 물어보기</h5><p class="sub"></p></div><button type="button" class="close">닫기</button></div>' +
-      '<div class="lv" role="group" aria-label="설명 수준">' + LV.map(l => '<button type="button" data-lv="' + l[0] + '"><b>' + l[1] + "</b><small>" + l[2] + "</small></button>").join("") + "</div>" +
-      '<textarea aria-label="AI에게 보낼 문장" spellcheck="false"></textarea>' +
-      '<div class="act"><button type="button" class="main copy">문장 복사</button><a class="gpt" target="_blank" rel="noopener noreferrer">ChatGPT에서 열기</a><a class="cld" target="_blank" rel="noopener noreferrer">Claude에서 열기</a></div>' +
-      '<p class="tipline">문장은 자유롭게 고쳐 쓰세요. 비밀번호 · 고객 정보 · 회사 내부 코드는 붙여 넣지 마세요. AI의 답은 틀릴 수 있으니 실행 결과와 공식 문서로 확인하세요.</p>';
-    document.body.appendChild(dlg);
-    const ta = Q("textarea", dlg);
-    Q(".close", dlg).onclick = () => dlg.close();
-    dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
-    QA(".lv button", dlg).forEach(b => b.onclick = () => { cur.lv = b.dataset.lv; fill(); });
-    const copy = async () => {
-      try { await navigator.clipboard.writeText(ta.value); } catch(e){ ta.focus(); ta.select(); try { document.execCommand("copy"); } catch(_){} }
-    };
-    const cp = Q(".copy", dlg);
-    cp.onclick = async () => { await copy(); cp.textContent = "복사했습니다"; setTimeout(() => { cp.textContent = "문장 복사"; }, 1600); };
-    // 주소에 다 못 담는 긴 문장은 복사까지 해 두어 붙여 넣기만 하면 되게
-    [[".gpt", "https://chatgpt.com/?q="], [".cld", "https://claude.ai/new?q="]].forEach(([sel, base]) => {
-      Q(sel, dlg).addEventListener("click", e => { copy(); const t = ta.value; e.currentTarget.href = base + encodeURIComponent(t.length > 1500 ? t.slice(0, 1500) : t); });
-      Q(sel, dlg).href = base;
-    });
-  }
-  function fill(){
-    Q(".sub", dlg).textContent = titleOf(cur.s) + (cur.pre ? " — 예제 코드" : "");
-    Q("textarea", dlg).value = prompt(cur.lv, cur.s, cur.pre);
-    Q("textarea", dlg).scrollTop = 0;
-    QA(".lv button", dlg).forEach(b => b.setAttribute("aria-pressed", b.dataset.lv === cur.lv ? "true" : "false"));
-  }
-  document.addEventListener("click", e => {
-    const b = e.target.closest(".lx-ask button[data-ai], .lx-codeask");
-    if (!b) return;
-    const s = b.closest("section.sec"); if (!s) return;
-    if (!dlg) build();
-    cur = { s, pre:b.classList.contains("lx-codeask") ? b.closest("pre.code") : null, lv:b.dataset.ai || "b" };
-    fill(); dlg.showModal();
-  });
-  QA("main section.sec pre.code").forEach(p => {
-    if (p.closest(".stage") || Q(".lx-codeask", p)) return;
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "lx-codeask"; b.textContent = "AI 설명"; b.title = "이 코드를 설명해 달라고 물어볼 문장 만들기";
-    p.appendChild(b);
-  });
 })();

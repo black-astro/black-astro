@@ -295,7 +295,7 @@ const TAB_KW = {
   log:"로그 로그운영 log logging 로깅 액세스로그 accesslog access_log 에러로그 error_log 엔진엑스 nginx 로그포맷 log_format escape=json request_time upstream_response_time upstream_addr request_id 요청ID X-Request-Id 조건부로깅 map if= split_clients 샘플링 sampling 헬스체크 소음 아파치 apache LogFormat CustomLog rotatelogs 톰캣 tomcat AccessLogValve catalina.out 캐디 caddy 시스로그 syslog rsyslog 저널 journald journalctl SystemMaxUse RateLimitBurst 로그로테이트 logrotate copytruncate USR1 delaycompress inode 수집기 collector 플루언트비트 FluentBit fluent-bit 벡터 Vector VRL 파일비트 Filebeat 플루언트디 Fluentd 프롬테일 Promtail Alloy 로키 Loki LogQL 엘라스틱 Elasticsearch OpenSearch ILM 클릭하우스 ClickHouse 클라우드로그 CloudWatch 저장소 보존 retention 비용 압축 gzip zstd 마스킹 masking 개인정보 접속기록 감사로그 audit auditd ausearch chattr ObjectLock 접근통제 권한 쿠버네티스 kubernetes k8s kubectl logs containerd CRI kubelet containerLogMaxSize DaemonSet 사이드카 ingress-nginx 장애조사 트러블슈팅 troubleshooting jq 5xx 502 504 499 디스크가득 truncate lsof deleted",
   struct:"프로젝트 구조 프로젝트구조 저장소 구조 레포 구조 repo structure 인프라 저장소 infra repository 디렉터리 디렉토리 폴더 구조 폴더구조 IaC 인프라 코드 Infrastructure as Code gitignore tfstate 상태 파일 nginx 설정 구조 conf.d sites-available sites-enabled snippets envsubst 템플릿 docker compose compose.yaml compose.override.yaml compose.prod.yaml override profiles include .env COMPOSE_FILE Dockerfile 위치 쿠버네티스 매니페스트 kubernetes manifest Kustomize kustomization base overlays components Helm 차트 chart values.yaml values-prod library chart Terraform 테라폼 modules live environments backend s3 use_lockfile remote state terraform_remote_state blast radius 상태 분리 Terragrunt GitOps 깃옵스 Argo CD 아르고 app of apps app-of-apps ApplicationSet AppProject 설정 저장소 config repo deploy repo 이미지 태그 갱신 kustomize edit set image digest 승격 promotion MSA 모노레포 폴리레포 monorepo polyrepo CODEOWNERS 서비스 템플릿 공유 라이브러리 semver 환경 분리 dev stg prod 브랜치 전략 Sealed Secrets SOPS age External Secrets 비밀 관리 설정 우선순위 drift GitHub Actions 재사용 워크플로 reusable workflow workflow_call composite action environment 승인 required reviewers 런북 runbook ADR 온콜 oncall pre-commit kubeconform conftest OPA Rego tflint gitleaks 구조 규칙 강제 프로잭트 구조 인프라구조 레포구조",
   lab:"실습 체험 조립 드래그 끌어다 놓기 클릭 시뮬레이터 웹서버 was 와스 api 프로토콜 http https tls ssl 암호화 복호화 대칭키 공개키 비대칭키 해시 sha256 aes rsa 인증서 방화벽 db 서버 구성도 아키텍처 docker compose nginx conf 설정 만들기 502 초보 입문 비개발자 사내 서버 인트라넷",
-  first:"사내 서버 처음 만들기 인트라넷 intranet 비개발자 초보 컴맹 입문 왕초보 AI ChatGPT 챗GPT Claude 클로드 프롬프트 질문 물어보기 사내망 내부망 회사 서버 구축 웹서버 WAS 와스 API DB 데이터베이스 MariaDB Apache 아파치 Nginx Spring Boot IP 고정IP 포트 도메인 DNS HTTPS 인증서 사내 CA mkcert 방화벽 CORS 혼합 콘텐츠 mixed content 프록시 localhost ping Test-NetConnection 포트포워딩 VPN Vercel 외부 호스팅 백업 보안 점검표 윈도우",
+  first:"사내 서버 처음 만들기 인트라넷 intranet 비개발자 초보 컴맹 입문 왕초보 사내망 내부망 회사 서버 구축 웹서버 WAS 와스 API DB 데이터베이스 MariaDB Apache 아파치 Nginx Spring Boot IP 고정IP 포트 도메인 DNS HTTPS 인증서 사내 CA mkcert 방화벽 CORS 혼합 콘텐츠 mixed content 프록시 localhost ping Test-NetConnection 포트포워딩 VPN Vercel 외부 호스팅 백업 보안 점검표 윈도우",
 };
 const FIND_CHIPS = ["502 에러가 나요","리버스 프록시 설정","HTTPS 인증서 발급","로드밸런싱 구성",
                     "정적 파일 서빙","Nginx 설정 문법","톰캣 연동","업로드 용량 제한",
@@ -574,17 +574,17 @@ const SEC_KW = {
   fs01:"완성 모습 전체 그림 사내 서버 인트라넷 화면 API DB 직원 PC 순서 4일 과정 시작 개요",
   fs02:"용어 낱말 뜻 서버 IP 포트 도메인 웹서버 WAS 와스 API DB HTTPS 방화벽 식당 비유",
   fs03:"준비 체크리스트 사용자 인원 자료 개인정보 24시간 PC 백업 담당자 VPN 외부 접속 결정",
-  fs04:"AI 질문 프롬프트 ChatGPT 챗GPT Claude 클로드 물어보기 양식 템플릿 복사 되묻는 질문 운영체제 스택 배포",
+  fs04:"확인 포인트 설치 전 운영체제 winver 고정 IP 포트 충돌 버전 되돌리기 위험한 명령 방화벽 끄기 포트포워딩 root 권한",
   fs05:"Vercel 버셀 외부 호스팅 브라우저 실행 요청 출발 사설 IP 혼합 콘텐츠 mixed content CORS 로컬 네트워크 접근 서버 렌더링 포트포워딩",
   fs06:"구성 비교 전부 사내 화면만 외부 클라우드 호스팅 온프레미스 선택 기준 자료 위치 추천 구조 배포",
   fs07:"localhost 로컬호스트 127.0.0.1 PowerShell 파이썬 http.server index.html 첫 페이지 연결 거부 winget 연습 1일차",
   fs08:"고정 IP ipconfig 방화벽 New-NetFirewallRule 개인 네트워크 Private ping Test-NetConnection TcpTestSucceeded 옆 PC 접속 사내망 2일차",
   fs09:"프록시 ProxyPass 아파치 Apache Spring Boot MariaDB CORS 같은 주소 same origin /api bind-address server.address curl 3일차",
   fs10:"HTTPS 자물쇠 인증서 사내 CA mkcert DNS 사내 도메인 internal 주의 요함 ERR_CERT_AUTHORITY_INVALID COMMON_NAME DATE 경고 4일차",
-  fs11:"오류 에러 안됨 안열림 연결 거부 시간 초과 404 500 502 503 netstat nslookup curl F12 콘솔 로그 문제 해결 질문 양식",
+  fs11:"오류 에러 안됨 안열림 연결 거부 시간 초과 404 500 502 503 netstat nslookup curl F12 콘솔 로그 문제 해결 확인 포인트",
   fs13:"윈도우 방화벽 rdp 3389 원격 데스크톱 smb 445 공유 폴더 New-NetFirewallRule NLA SMB1 포트 포워딩",
   fs14:"렛츠인크립트 lets encrypt 무료 유료 인증서 CSR openssl OV EV 자체 인증서 mkcert 유효 기간 200일 직접 암호화",
-  fs12:"보안 점검표 체크리스트 백업 복구 mariadb-dump 비밀번호 업데이트 승인 보안 담당자 인터넷 공개 금지 개인정보 AI 붙이면 안 되는 것 개인 키",
+  fs12:"보안 점검표 체크리스트 백업 복구 mariadb-dump 비밀번호 업데이트 승인 보안 담당자 인터넷 공개 금지 개인정보 내보내면 안 되는 것 개인 키",
 };
 
 let FIDX = null;

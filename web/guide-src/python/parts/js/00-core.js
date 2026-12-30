@@ -257,7 +257,7 @@ const SEC_KW = {
   p10:"모듈 패키지 import 임포트 경로 main 순환참조 폴더구조",
   p11:"예외 에러 오류 try except finally raise 파일 읽기 쓰기 open with 인코딩 utf-8 저장",
   p12:"제너레이터 yield 데코레이터 컨텍스트매니저 with 타입힌트 프로토콜 제네릭 메모리",
-  p13:"ai 질문 프롬프트 chatgpt gpt 클로드 claude 코파일럿 질문법 물어보기",
+  p13:"가져온 코드 복사 붙여넣기 검증 확인 포인트 환경 버전 최소 재현 의존성 악성 패키지 리뷰 반올림 시간대",
   p14:"에러 오류 traceback 트레이스백 빨간글씨 디버깅 디버그 breakpoint 예외 syntaxerror nameerror typeerror valueerror indexerror keyerror 안될때 해결",
   p15:"내장함수 builtin len sum sorted zip enumerate any all range print input 진리값 truthy 삼항 기본기 레퍼런스 사전",
   p16:"치트시트 요약 로드맵 학습순서 java 자바 대조 비교 문법정리 한장 템플릿 스크립트 뼈대",
