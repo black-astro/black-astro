@@ -110,7 +110,7 @@ static void BM_Smooth(benchmark::State&amp; state) {
     state.SetItemsProcessed(state.iterations() * n);
     state.SetBytesProcessed(state.iterations() * n * sizeof(double));
 }
-BENCHMARK(BM_Smooth)-&gt;Range(1&lt;&lt;10, 1&lt;&lt;22);    // 1K ~ 4M 까지 자동으로
+BENCHMARK(BM_Smooth)-&gt;RangeMultiplier(4)-&gt;Range(1&lt;&lt;10, 1&lt;&lt;22);   // 1K ~ 4M, 4배씩 (기본 배수는 8)
 
 BENCHMARK_MAIN();</code></pre>
       <pre class="code" data-lang="text"><code>--------------------------------------------------------------------
@@ -233,7 +233,9 @@ public:
         metrics::record(name_, us);        // 히스토그램에 누적
     }
 };
-#define SCOPED_TIMER(n) Timer _t##__LINE__{n}
+#define CAT_(a, b) a##b
+#define CAT(a, b)  CAT_(a, b)      // 한 단계 거쳐야 __LINE__ 이 숫자로 펼쳐집니다
+#define SCOPED_TIMER(n) Timer CAT(_t, __LINE__){n}
 
 void process() {
     SCOPED_TIMER("process");
@@ -295,7 +297,7 @@ if bad:
   </div>
 
   <div class="diag rv">
-    <svg viewBox="0 0 680 274" role="img" aria-label="메모리 계층별 접근 비용을 막대로 비교한 그림. L1 캐시는 약 4사이클, L2 는 12사이클, L3 는 40사이클, 주 메모리는 200사이클 이상이 걸린다. 아래에서는 같은 백만 개 데이터를 배열로 순회할 때와 포인터로 흩어진 노드를 따라갈 때의 차이를 비교한다.">
+    <svg viewBox="0 0 680 278" role="img" aria-label="메모리 계층별 접근 비용을 막대로 비교한 그림. L1 캐시는 약 4사이클, L2 는 12사이클, L3 는 40사이클, 주 메모리는 200사이클 이상이 걸린다. 아래에서는 같은 백만 개 데이터를 배열로 순회할 때와 포인터로 흩어진 노드를 따라갈 때의 차이를 비교한다.">
       <text x="16" y="18" class="lbl">같은 1바이트를 읽어도 어디에 있느냐에 따라 50배가 다릅니다</text>
 
       <text x="16" y="42" class="ttl">한 번 읽는 데 걸리는 CPU 사이클</text>
@@ -319,11 +321,11 @@ if bad:
       <text x="16" y="186" class="ann">CPU 는 한 번에 64바이트(캐시 라인)를 통째로 끌어옵니다 — 옆에 붙어 있는 데이터는 공짜로 딸려 옵니다</text>
 
       <text x="16" y="216" class="ttl">그래서 같은 100만 개라도 이렇게 갈립니다</text>
-      <rect class="bx bx-ok" x="16" y="226" width="320" height="42"/>
+      <rect class="bx bx-ok" x="16" y="226" width="320" height="46"/>
       <text x="32" y="246" class="val ok-t">vector 순회</text>
       <text x="32" y="262" class="ann">붙어 있어 캐시 라인 하나에 여러 개 — 예측도 잘 맞습니다</text>
 
-      <rect class="bx bx-warn" x="344" y="226" width="320" height="42"/>
+      <rect class="bx bx-warn" x="344" y="226" width="320" height="46"/>
       <text x="360" y="246" class="val rs-t">list · 포인터 추적</text>
       <text x="360" y="262" class="ann">노드마다 흩어져 있어 건널 때마다 캐시 미스</text>
     </svg>
@@ -518,7 +520,8 @@ getconf -a | grep CACHE</code></pre>
 
 // 소프트웨어 프리페치 — 정말 필요할 때만
 for (std::size_t i = 0; i &lt; n; ++i) {
-    __builtin_prefetch(&amp;data[indices[i + 16]], 0, 1);   // 16개 앞을 미리
+    if (i + 16 &lt; n)                                      // 끝을 넘어 읽지 않게
+        __builtin_prefetch(&amp;data[indices[i + 16]], 0, 1); // 16개 앞을 미리
     sum += data[indices[i]];
 }
 //   무작위 접근인데 인덱스를 미리 알 때 효과가 있습니다
@@ -551,8 +554,8 @@ madvise(p, size, MADV_HUGEPAGE);        // ★ 큰 배열에 효과적
 
 // 정렬된 할당 (SIMD 에도 필요 — e06)
 alignas(64) double buf[1024];           // 캐시 라인 정렬
-auto* p = static_cast&lt;double*&gt;(std::aligned_alloc(64, n * sizeof(double)));
-std::free(p);                            // ★ aligned_alloc 은 free 로 해제
+auto* d = static_cast&lt;double*&gt;(std::aligned_alloc(64, n * sizeof(double)));
+std::free(d);                            // ★ aligned_alloc 은 free 로 해제
 
 // C++17 표준 방법
 auto* q = new (std::align_val_t{64}) double[n];
@@ -609,7 +612,8 @@ static std::atomic&lt;std::size_t&gt; g_allocs{0}, g_bytes{0};
 void* operator new(std::size_t n) {
     g_allocs.fetch_add(1, std::memory_order_relaxed);
     g_bytes.fetch_add(n, std::memory_order_relaxed);
-    return std::malloc(n);
+    if (void* p = std::malloc(n ? n : 1)) return p;
+    throw std::bad_alloc{};          // operator new 는 nullptr 를 돌려주면 안 됩니다
 }
 void operator delete(void* p) noexcept { std::free(p); }
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
@@ -845,6 +849,8 @@ jeprof --show_bytes ./app jeprof.*.heap</code></pre>
 template&lt;class T&gt;
 struct CountingAlloc {
     using value_type = T;
+    CountingAlloc() = default;
+    template&lt;class U&gt; CountingAlloc(const CountingAlloc&lt;U&gt;&amp;) noexcept {}  // rebind 용 (MSVC 디버그 vector 등)
     T* allocate(std::size_t n) {
         counter += n * sizeof(T);
         return static_cast&lt;T*&gt;(::operator new(n * sizeof(T)));
@@ -865,35 +871,35 @@ std::vector&lt;int, CountingAlloc&lt;int&gt;&gt; v;</code></pre>
     <b><code>reserve</code></b> · <b>버퍼 재사용</b> · <b>아레나(PMR)</b> 세 가지면 대부분 해결됩니다.
     모듈을 만든다면 <b>호출당 할당 횟수를 0에 가깝게</b> 만드는 것이 목표입니다.</div>
   <div class="diag rv">
-    <svg viewBox="0 0 680 252" role="img" aria-label="느린 C++ 코드의 흔한 원인은 반복문 안에서 메모리를 새로 잡는 것이다. 벡터에 계속 덧붙이면 공간이 모자랄 때마다 더 큰 곳을 잡아 전부 옮기고, 문자열을 이어 붙이면 매번 새 버퍼가 생긴다. 개수를 미리 알면 reserve 로 한 번에 잡고, 반복해서 쓰는 버퍼는 비우고 재사용하며, 같은 크기의 객체를 아주 많이 만들면 풀에서 꺼내 쓴다. 이것만으로 대개 큰 차이가 난다.">
+    <svg viewBox="0 0 680 260" role="img" aria-label="느린 C++ 코드의 흔한 원인은 반복문 안에서 메모리를 새로 잡는 것이다. 벡터에 계속 덧붙이면 공간이 모자랄 때마다 더 큰 곳을 잡아 전부 옮기고, 문자열을 이어 붙이면 매번 새 버퍼가 생긴다. 개수를 미리 알면 reserve 로 한 번에 잡고, 반복해서 쓰는 버퍼는 비우고 재사용하며, 같은 크기의 객체를 아주 많이 만들면 풀에서 꺼내 쓴다. 이것만으로 대개 큰 차이가 난다.">
       <text x="16" y="18" class="lbl">할당을 줄이는 세 가지 — 대부분 여기서 해결됩니다</text>
 
-      <rect class="bx bx-warn" x="16" y="34" width="648" height="60"/>
+      <rect class="bx bx-warn" x="16" y="34" width="648" height="64"/>
       <text x="32" y="54" class="val">문제 — 반복문 안에서 새로 잡기</text>
       <text x="32" y="72" class="ann">v.push_back() 을 반복하면 공간이 모자랄 때마다 더 큰 곳을 잡고 전부 옮깁니다</text>
       <text x="32" y="88" class="ann">문자열 + 연산도 매번 새 버퍼를 만듭니다 — 로그 한 줄 만드는 데 할당이 여러 번 생깁니다</text>
 
-      <rect class="bx bx-ok" x="16" y="112" width="210" height="76"/>
-      <text x="121" y="132" font-size="11" text-anchor="middle">① reserve</text>
-      <text x="121" y="152" class="ann" text-anchor="middle">개수를 알면 미리 잡습니다</text>
-      <text x="121" y="168" class="ann" text-anchor="middle">옮기는 일이 사라집니다</text>
-      <text x="121" y="182" class="ann" text-anchor="middle">가장 손쉬운 개선</text>
+      <rect class="bx bx-ok" x="16" y="116" width="210" height="80"/>
+      <text x="121" y="136" font-size="11" text-anchor="middle">① reserve</text>
+      <text x="121" y="156" class="ann" text-anchor="middle">개수를 알면 미리 잡습니다</text>
+      <text x="121" y="172" class="ann" text-anchor="middle">옮기는 일이 사라집니다</text>
+      <text x="121" y="186" class="ann" text-anchor="middle">가장 손쉬운 개선</text>
 
-      <rect class="bx bx-ok" x="234" y="112" width="210" height="76"/>
-      <text x="339" y="132" font-size="11" text-anchor="middle">② 버퍼 재사용</text>
-      <text x="339" y="152" class="ann" text-anchor="middle">clear() 는 용량을 유지합니다</text>
-      <text x="339" y="168" class="ann" text-anchor="middle">밖에 두고 비워 가며 씁니다</text>
-      <text x="339" y="182" class="ann" text-anchor="middle">할당이 첫 회 한 번뿐</text>
+      <rect class="bx bx-ok" x="234" y="116" width="210" height="80"/>
+      <text x="339" y="136" font-size="11" text-anchor="middle">② 버퍼 재사용</text>
+      <text x="339" y="156" class="ann" text-anchor="middle">clear() 는 용량을 유지합니다</text>
+      <text x="339" y="172" class="ann" text-anchor="middle">밖에 두고 비워 가며 씁니다</text>
+      <text x="339" y="186" class="ann" text-anchor="middle">할당이 첫 회 한 번뿐</text>
 
-      <rect class="bx bx-ok" x="452" y="112" width="212" height="76"/>
-      <text x="558" y="132" font-size="11" text-anchor="middle">③ 풀 · 아레나</text>
-      <text x="558" y="152" class="ann" text-anchor="middle">같은 크기를 아주 많이 만들 때</text>
-      <text x="558" y="168" class="ann" text-anchor="middle">미리 잡아 두고 꺼내 씁니다</text>
-      <text x="558" y="182" class="ann" text-anchor="middle">마지막 수단입니다</text>
+      <rect class="bx bx-ok" x="452" y="116" width="212" height="80"/>
+      <text x="558" y="136" font-size="11" text-anchor="middle">③ 풀 · 아레나</text>
+      <text x="558" y="156" class="ann" text-anchor="middle">같은 크기를 아주 많이 만들 때</text>
+      <text x="558" y="172" class="ann" text-anchor="middle">미리 잡아 두고 꺼내 씁니다</text>
+      <text x="558" y="186" class="ann" text-anchor="middle">마지막 수단입니다</text>
 
-      <text x="16" y="212" class="lbl">읽기만 하는 문자열은 std::string_view 로 받으세요 — 복사가 통째로 사라집니다</text>
-      <text x="16" y="228" class="lbl">함수 인자는 큰 객체면 const 참조로, 안에서 보관할 거면 값으로 받고 이동시키세요</text>
-      <text x="16" y="244" class="lbl">확인은 도구로 — heaptrack 이나 프로파일러로 할당 횟수를 직접 세어 보세요</text>
+      <text x="16" y="220" class="lbl">읽기만 하는 문자열은 std::string_view 로 받으세요 — 복사가 통째로 사라집니다</text>
+      <text x="16" y="236" class="lbl">함수 인자는 큰 객체면 const 참조로, 안에서 보관할 거면 값으로 받고 이동시키세요</text>
+      <text x="16" y="252" class="lbl">확인은 도구로 — heaptrack 이나 프로파일러로 할당 횟수를 직접 세어 보세요</text>
     </svg>
     <div class="cap">C++ 성능 작업의 대부분은 알고리즘이 아니라 <b>메모리를 몇 번 잡느냐</b>입니다.</div>
   </div>
@@ -1111,7 +1117,8 @@ std::vector&lt;int&gt; make2() {
 // NRVO 가 안 되는 경우
 std::vector&lt;int&gt; f(bool c) {
     std::vector&lt;int&gt; a, b;
-    return c ? a : b;      // ❌ 어느 것을 생략할지 정할 수 없음 → 이동
+    return c ? a : b;      // ❌ 생략 불가 + 이름이 아닌 식이라 암시적 이동도 없음 → 복사!
+    //   이동을 원하면: if (c) return a; else return b;
 }
 std::vector&lt;int&gt; g(std::vector&lt;int&gt; param) {
     return param;          // ❌ 매개변수는 NRVO 대상이 아님 → 이동
@@ -1157,70 +1164,74 @@ trivially copyable 여부가 갈림길
     <code>clang-tidy performance-*</code> 가 <b>전부 자동으로</b> 잡아 줍니다.
     그리고 <b>값 반환은 이제 공짜</b>이니 두려워하지 마세요.</div>
   <div class="diag rv">
-    <svg viewBox="0 0 680 258" role="img" aria-label="반환값 복사가 사라지는 과정을 단계로 보여 주는 그림. 예전에는 함수 안에서 만든 벡터가 반환될 때 복사본이 생겼지만, 지금 컴파일러는 호출한 쪽의 자리에 곧바로 만들어 넣기 때문에 복사도 이동도 일어나지 않는다. 인자를 받을 때는 읽기만 하면 상수 참조, 안에서 보관할 것이면 값으로 받고 이동하는 것이 기준이다.">
+    <svg viewBox="0 0 680 266" role="img" aria-label="반환값 복사가 사라지는 과정을 단계로 보여 주는 그림. 예전에는 함수 안에서 만든 벡터가 반환될 때 복사본이 생겼지만, 지금 컴파일러는 호출한 쪽의 자리에 곧바로 만들어 넣기 때문에 복사도 이동도 일어나지 않는다. 인자를 받을 때는 읽기만 하면 상수 참조, 안에서 보관할 것이면 값으로 받고 이동하는 것이 기준이다.">
       <text x="16" y="18" class="lbl">반환값은 이제 복사되지 않습니다 — 애초에 그 자리에 만듭니다</text>
 
       <text x="16" y="42" class="ttl rs-t">① 예전(C++03) — 복사본이 생겼습니다</text>
-      <rect class="bx bx-fw" x="16" y="52" width="150" height="40"/>
+      <rect class="bx bx-fw" x="16" y="52" width="150" height="44"/>
       <text x="91" y="70" class="ann rs-t" text-anchor="middle">함수 안의 v</text>
       <text x="91" y="86" class="ann" text-anchor="middle">원소 100만 개</text>
       <path class="fl ar ar-rs" style="stroke:#f87171" d="M170 72 L214 72"/>
-      <rect class="bx bx-warn" x="218" y="52" width="150" height="40"/>
+      <rect class="bx bx-warn" x="218" y="52" width="150" height="44"/>
       <text x="293" y="70" class="ann rs-t" text-anchor="middle">임시 복사본</text>
       <text x="293" y="86" class="ann" text-anchor="middle">전부 다시 복사</text>
       <path class="fl ar ar-rs" style="stroke:#f87171" d="M372 72 L416 72"/>
-      <rect class="bx bx-warn" x="420" y="52" width="150" height="40"/>
+      <rect class="bx bx-warn" x="420" y="52" width="150" height="44"/>
       <text x="495" y="70" class="ann rs-t" text-anchor="middle">호출한 쪽 변수</text>
       <text x="495" y="86" class="ann" text-anchor="middle">또 복사</text>
       <text x="584" y="76" class="ann rs-t">2회 복사</text>
 
-      <text x="16" y="118" class="ttl ok-t">② 지금 — 복사 생략(RVO)이 표준으로 보장됩니다</text>
-      <rect class="bx bx-ok" x="16" y="128" width="352" height="40"/>
-      <text x="192" y="146" class="ann ok-t" text-anchor="middle">함수가 '호출한 쪽 변수의 자리'에 직접 만듭니다</text>
-      <text x="192" y="162" class="ann" text-anchor="middle">복사도 이동도 0회 — 생성자가 한 번 불릴 뿐입니다</text>
-      <rect class="bx" x="384" y="128" width="280" height="40"/>
-      <text x="400" y="146" class="ann">그래서 큰 컨테이너를 값으로 돌려주는 코드가</text>
-      <text x="400" y="162" class="ann ok-t">지금은 가장 빠르고 가장 읽기 좋습니다</text>
+      <text x="16" y="122" class="ttl ok-t">② 지금 — 복사 생략(RVO)이 표준으로 보장됩니다</text>
+      <rect class="bx bx-ok" x="16" y="132" width="352" height="44"/>
+      <text x="192" y="150" class="ann ok-t" text-anchor="middle">함수가 '호출한 쪽 변수의 자리'에 직접 만듭니다</text>
+      <text x="192" y="166" class="ann" text-anchor="middle">복사도 이동도 0회 — 생성자가 한 번 불릴 뿐입니다</text>
+      <rect class="bx" x="384" y="132" width="280" height="44"/>
+      <text x="400" y="150" class="ann">그래서 큰 컨테이너를 값으로 돌려주는 코드가</text>
+      <text x="400" y="166" class="ann ok-t">지금은 가장 빠르고 가장 읽기 좋습니다</text>
 
-      <rect class="bx" x="16" y="184" width="648" height="66"/>
-      <text x="32" y="204" class="val">인자를 받는 기준 — 세 줄이면 충분합니다</text>
-      <text x="32" y="224" class="ann"><tspan class="ok-t">읽기만 한다</tspan> → const T&amp; · <tspan class="am-t">안에서 보관한다</tspan> → T 로 받고 std::move · <tspan class="rs-t">배열을 훑는다</tspan> → std::span</text>
-      <text x="32" y="242" class="ann">std::move 는 옮기는 코드가 아니라 "옮겨도 된다"는 표시입니다 — 반환문에 붙이면 오히려 RVO 를 막습니다</text>
+      <rect class="bx" x="16" y="192" width="648" height="66"/>
+      <text x="32" y="212" class="val">인자를 받는 기준 — 세 줄이면 충분합니다</text>
+      <text x="32" y="232" class="ann"><tspan class="ok-t">읽기만 한다</tspan> → const T&amp; · <tspan class="am-t">안에서 보관한다</tspan> → T 로 받고 std::move · <tspan class="rs-t">배열을 훑는다</tspan> → std::span</text>
+      <text x="32" y="250" class="ann">std::move 는 옮기는 코드가 아니라 "옮겨도 된다"는 표시입니다 — 반환문에 붙이면 오히려 RVO 를 막습니다</text>
     </svg>
     <div class="cap">"복사가 무서워 포인터로 돌려주던" 습관은 <b>이제 필요 없습니다</b>.</div>
   </div>
   <div class="diag rv">
-    <svg viewBox="0 0 680 258" role="img" aria-label="반환값 복사가 사라지는 과정을 단계로 보여 주는 그림. 예전에는 함수 안에서 만든 벡터가 반환될 때 복사본이 생겼지만, 지금 컴파일러는 호출한 쪽의 자리에 곧바로 만들어 넣기 때문에 복사도 이동도 일어나지 않는다. 인자를 받을 때는 읽기만 하면 상수 참조, 안에서 보관할 것이면 값으로 받고 이동하는 것이 기준이다.">
-      <text x="16" y="18" class="lbl">반환값은 이제 복사되지 않습니다 — 애초에 그 자리에 만듭니다</text>
-
-      <text x="16" y="42" class="ttl rs-t">① 예전(C++03) — 복사본이 생겼습니다</text>
-      <rect class="bx bx-fw" x="16" y="52" width="150" height="40"/>
-      <text x="91" y="70" class="ann rs-t" text-anchor="middle">함수 안의 v</text>
-      <text x="91" y="86" class="ann" text-anchor="middle">원소 100만 개</text>
-      <path class="fl ar ar-rs" style="stroke:#f87171" d="M170 72 L214 72"/>
-      <rect class="bx bx-warn" x="218" y="52" width="150" height="40"/>
-      <text x="293" y="70" class="ann rs-t" text-anchor="middle">임시 복사본</text>
-      <text x="293" y="86" class="ann" text-anchor="middle">전부 다시 복사</text>
-      <path class="fl ar ar-rs" style="stroke:#f87171" d="M372 72 L416 72"/>
-      <rect class="bx bx-warn" x="420" y="52" width="150" height="40"/>
-      <text x="495" y="70" class="ann rs-t" text-anchor="middle">호출한 쪽 변수</text>
-      <text x="495" y="86" class="ann" text-anchor="middle">또 복사</text>
-      <text x="584" y="76" class="ann rs-t">2회 복사</text>
-
-      <text x="16" y="118" class="ttl ok-t">② 지금 — 복사 생략(RVO)이 표준으로 보장됩니다</text>
-      <rect class="bx bx-ok" x="16" y="128" width="352" height="40"/>
-      <text x="192" y="146" class="ann ok-t" text-anchor="middle">함수가 '호출한 쪽 변수의 자리'에 직접 만듭니다</text>
-      <text x="192" y="162" class="ann" text-anchor="middle">복사도 이동도 0회 — 생성자가 한 번 불릴 뿐입니다</text>
-      <rect class="bx" x="384" y="128" width="280" height="40"/>
-      <text x="400" y="146" class="ann">그래서 큰 컨테이너를 값으로 돌려주는 코드가</text>
-      <text x="400" y="162" class="ann ok-t">지금은 가장 빠르고 가장 읽기 좋습니다</text>
-
-      <rect class="bx" x="16" y="184" width="648" height="66"/>
-      <text x="32" y="204" class="val">인자를 받는 기준 — 세 줄이면 충분합니다</text>
-      <text x="32" y="224" class="ann"><tspan class="ok-t">읽기만 한다</tspan> → const T&amp; · <tspan class="am-t">안에서 보관한다</tspan> → T 로 받고 std::move · <tspan class="rs-t">배열을 훑는다</tspan> → std::span</text>
-      <text x="32" y="242" class="ann">std::move 는 옮기는 코드가 아니라 "옮겨도 된다"는 표시입니다 — 반환문에 붙이면 오히려 RVO 를 막습니다</text>
+    <svg viewBox="0 0 680 238" role="img" aria-label="100MB 데이터를 파이썬에서 C++ 로 보냈다가 돌려받을 때 복사량을 막대로 비교한 그림. 나쁜 경로는 벡터 변환, 값으로 전달, 결과 생성, 리스트 변환마다 100MB 씩 복사해 모두 400MB 를 옮긴다. 좋은 경로는 numpy 포인터와 span 과 미리 받은 출력 버퍼를 써서 복사가 0 이다.">
+      <text x="16" y="18" class="lbl">100MB 를 보냈다 돌려받을 때 옮긴 양 — 누적</text>
+      <path class="gr" d="M260 34 V178"/>
+      <text x="260" y="192" class="tk" text-anchor="middle">100</text>
+      <path class="gr" d="M380 34 V178"/>
+      <text x="380" y="192" class="tk" text-anchor="middle">200</text>
+      <path class="gr" d="M500 34 V178"/>
+      <text x="500" y="192" class="tk" text-anchor="middle">300</text>
+      <path class="gr" d="M620 34 V178"/>
+      <text x="620" y="192" class="tk" text-anchor="middle">400</text>
+      <path class="ax" d="M140 34 V178 H640"/>
+      <text x="140" y="192" class="tk" text-anchor="middle">0</text>
+      <text x="640" y="192" class="unit">MB</text>
+      <text x="16" y="72" class="val">나쁜 경로</text>
+      <text x="16" y="88" class="ann">복사 4회</text>
+      <rect class="s1" x="140" y="54" width="120" height="42"/>
+      <rect class="s2" x="260" y="54" width="120" height="42"/>
+      <rect class="s3" x="380" y="54" width="120" height="42"/>
+      <rect class="s4" x="500" y="54" width="120" height="42"/>
+      <text x="200" y="72" class="ann" text-anchor="middle">list → vector</text>
+      <text x="200" y="88" class="ann" text-anchor="middle">100</text>
+      <text x="320" y="72" class="ann" text-anchor="middle">값으로 전달</text>
+      <text x="320" y="88" class="ann" text-anchor="middle">100</text>
+      <text x="440" y="72" class="ann" text-anchor="middle">결과 vector</text>
+      <text x="440" y="88" class="ann" text-anchor="middle">100</text>
+      <text x="560" y="72" class="ann" text-anchor="middle">→ list 변환</text>
+      <text x="560" y="88" class="ann" text-anchor="middle">100</text>
+      <text x="16" y="138" class="val ok-t">좋은 경로</text>
+      <text x="16" y="154" class="ann">복사 0회</text>
+      <path class="ln-b" d="M140 120 V162"/>
+      <text x="152" y="138" class="ann ok-t">0 MB — numpy 포인터 → span → 미리 받은 출력 버퍼</text>
+      <text x="152" y="154" class="ann">같은 메모리를 가리키기만 합니다</text>
+      <text x="16" y="222" class="ann">막대 한 칸이 데이터 한 벌입니다. 데이터가 커지면 나쁜 경로만 함께 길어집니다</text>
     </svg>
-    <div class="cap">"복사가 무서워 포인터로 돌려주던" 습관은 <b>이제 필요 없습니다</b>.</div>
+    <div class="cap">함수 하나를 다듬기 전에 <b>데이터가 몇 번 복사되는지</b>부터 셉니다. 여기서는 400MB 와 0 의 차이입니다.</div>
   </div>
 </section>
 
@@ -1518,7 +1529,7 @@ perf stat -e L1-icache-load-misses,iTLB-load-misses ./app</code></pre>
   </div>
 
   <div class="diag rv">
-    <svg viewBox="0 0 680 258" role="img" aria-label="스칼라 연산과 SIMD 연산을 비교한 그림. 보통은 한 명령이 값 하나를 처리하지만 SIMD 는 256비트 레지스터에 float 여덟 개를 담아 한 명령으로 동시에 처리한다. 직접 인트린식을 쓰기 전에 컴파일러 자동 벡터화가 되는 형태로 코드를 다듬는 것이 먼저다.">
+    <svg viewBox="0 0 680 262" role="img" aria-label="스칼라 연산과 SIMD 연산을 비교한 그림. 보통은 한 명령이 값 하나를 처리하지만 SIMD 는 256비트 레지스터에 float 여덟 개를 담아 한 명령으로 동시에 처리한다. 직접 인트린식을 쓰기 전에 컴파일러 자동 벡터화가 되는 형태로 코드를 다듬는 것이 먼저다.">
       <text x="16" y="18" class="lbl">SIMD — 명령 하나로 여러 개를 동시에</text>
 
       <text x="16" y="42" class="ttl">① 보통 연산 — 한 번에 하나</text>
@@ -1538,17 +1549,17 @@ perf stat -e L1-icache-load-misses,iTLB-load-misses ./app</code></pre>
       <text x="344" y="138" class="ann ok-t">이론상 8배 · 실제로는 3~6배</text>
 
       <text x="16" y="176" class="ttl">직접 쓰기 전에 이 순서로 시도하세요</text>
-      <rect class="bx bx-ok" x="16" y="186" width="210" height="64"/>
+      <rect class="bx bx-ok" x="16" y="186" width="210" height="68"/>
       <text x="32" y="208" class="val ok-t">① 자동 벡터화</text>
       <text x="32" y="228" class="ann">-O3 로 컴파일하고</text>
       <text x="32" y="244" class="ann">되는 형태로 루프를 다듬기</text>
 
-      <rect class="bx" x="235" y="186" width="210" height="64"/>
+      <rect class="bx" x="235" y="186" width="210" height="68"/>
       <text x="251" y="208" class="val">② 라이브러리</text>
       <text x="251" y="228" class="ann">Eigen · xsimd · Highway</text>
       <text x="251" y="244" class="ann">이식성까지 챙겨 줍니다</text>
 
-      <rect class="bx bx-warn" x="454" y="186" width="210" height="64"/>
+      <rect class="bx bx-warn" x="454" y="186" width="210" height="68"/>
       <text x="470" y="208" class="val rs-t">③ 인트린식 직접</text>
       <text x="470" y="228" class="ann">CPU 마다 다른 코드가 필요</text>
       <text x="470" y="244" class="ann">런타임 판별까지 감수할 때만</text>
@@ -1575,7 +1586,8 @@ void add(double* __restrict out,
 
 // 확인
 // g++ -O3 -fopt-info-vec-optimized add.cpp
-//   add.cpp:5:24: optimized: loop vectorized using 32 byte vectors ★
+//   add.cpp:5:24: optimized: loop vectorized using 16 byte vectors ★
+//   (기본 x86-64 는 SSE2 라 16바이트 — -march=x86-64-v3 를 주면 32 byte vectors)
 // clang++ -O3 -Rpass=loop-vectorize add.cpp</code></pre>
       <div class="note tip" style="margin-bottom:0">
         <b>순서를 지키세요</b> — ① 자동 벡터화가 되게 코드를 정리,
@@ -1827,7 +1839,7 @@ for (std::ptrdiff_t i = 0; i &lt; n; ++i)
 #pragma omp parallel for schedule(dynamic, 64)
 
 // ③ 직접 청크 나누기 — 의존성이 없을 때 가장 단순합니다
-const unsigned T = std::thread::hardware_concurrency();
+const unsigned T = std::max(1u, std::thread::hardware_concurrency());  // 0 을 돌려줄 수 있음
 std::vector&lt;std::jthread&gt; ths;
 for (unsigned k = 0; k &lt; T; ++k)
     ths.emplace_back([&amp;, k] {
@@ -2063,7 +2075,7 @@ perf stat -e node-loads,node-load-misses ./app</code></pre>
     <b>8스레드에 3배</b>가 나왔다면 실패가 아니라
     <b>메모리 대역폭이라는 물리적 상한</b>일 수 있습니다 — 그것을 근거로 설명할 수 있어야 합니다.</div>
   <div class="diag rv">
-    <svg viewBox="0 0 680 262" role="img" aria-label="병렬화 수단을 세 가지로 비교하는 그림. 표준 알고리즘에 병렬 실행 정책을 붙이는 방법은 코드를 거의 바꾸지 않고 쓸 수 있고, 스레드를 직접 만드는 방법은 통제가 자유롭지만 동기화를 직접 챙겨야 하며, 스레드 풀은 작업 단위가 많을 때 스레드를 만들고 없애는 비용을 없앤다. 어느 쪽이든 공유 상태에 쓰는 순간 락이 필요하고 그 비용이 병렬화의 이득을 갉아먹는다.">
+    <svg viewBox="0 0 680 270" role="img" aria-label="병렬화 수단을 세 가지로 비교하는 그림. 표준 알고리즘에 병렬 실행 정책을 붙이는 방법은 코드를 거의 바꾸지 않고 쓸 수 있고, 스레드를 직접 만드는 방법은 통제가 자유롭지만 동기화를 직접 챙겨야 하며, 스레드 풀은 작업 단위가 많을 때 스레드를 만들고 없애는 비용을 없앤다. 어느 쪽이든 공유 상태에 쓰는 순간 락이 필요하고 그 비용이 병렬화의 이득을 갉아먹는다.">
       <text x="16" y="18" class="lbl">코어를 실제로 다 쓰는 세 가지 길</text>
 
       <rect class="bx bx-ok" x="16" y="40" width="204" height="116"/>
@@ -2087,13 +2099,13 @@ perf stat -e node-loads,node-load-misses ./app</code></pre>
       <text x="476" y="122" class="ann ok-t">작업이 많고 짧을 때 유리</text>
       <text x="476" y="140" class="ann rs-t">표준에 없어 라이브러리를 씁니다</text>
 
-      <rect class="bx bx-warn" x="16" y="172" width="316" height="76"/>
+      <rect class="bx bx-warn" x="16" y="172" width="316" height="84"/>
       <text x="32" y="192" class="val rs-t">공유 상태에 쓰는 순간 값이 사라집니다</text>
       <text x="32" y="212" class="ann">스레드마다 부분 결과를 따로 모았다가 <tspan class="ok-t">마지막에 한 번만 합치세요</tspan></text>
       <text x="32" y="230" class="ann">루프 안에서 락을 잡으면 코어를 늘려도 느려집니다</text>
       <text x="32" y="246" class="ann rs-t">C++ 는 데이터 경쟁을 컴파일러가 막아 주지 않습니다</text>
 
-      <rect class="bx" x="348" y="172" width="316" height="76"/>
+      <rect class="bx" x="348" y="172" width="316" height="84"/>
       <text x="364" y="192" class="val">병렬화보다 먼저 볼 것</text>
       <text x="364" y="212" class="ann">e02(캐시 배치) · e03(할당 줄이기)를 먼저 손보세요</text>
       <text x="364" y="230" class="ann">단순 합산처럼 <tspan class="am-t">메모리 대역폭이 한계</tspan>인 작업은</text>
@@ -2102,43 +2114,45 @@ perf stat -e node-loads,node-load-misses ./app</code></pre>
     <div class="cap">스레드를 늘리는 것보다 <b>합치는 지점을 줄이는 것</b>이 대개 더 큰 차이를 만듭니다.</div>
   </div>
   <div class="diag rv">
-    <svg viewBox="0 0 680 262" role="img" aria-label="병렬화 수단을 세 가지로 비교하는 그림. 표준 알고리즘에 병렬 실행 정책을 붙이는 방법은 코드를 거의 바꾸지 않고 쓸 수 있고, 스레드를 직접 만드는 방법은 통제가 자유롭지만 동기화를 직접 챙겨야 하며, 스레드 풀은 작업 단위가 많을 때 스레드를 만들고 없애는 비용을 없앤다. 어느 쪽이든 공유 상태에 쓰는 순간 락이 필요하고 그 비용이 병렬화의 이득을 갉아먹는다.">
-      <text x="16" y="18" class="lbl">코어를 실제로 다 쓰는 세 가지 길</text>
-
-      <rect class="bx bx-ok" x="16" y="40" width="204" height="116"/>
-      <text x="118" y="60" class="val ok-t" text-anchor="middle">① 실행 정책</text>
-      <text x="32" y="82" class="ann">std::sort(std::execution::par,</text>
-      <text x="32" y="98" class="ann">v.begin(), v.end())</text>
-      <text x="32" y="122" class="ann ok-t">인자 하나 추가로 끝</text>
-      <text x="32" y="140" class="ann">표준 알고리즘에만 붙습니다</text>
-
-      <rect class="bx bx-hi" x="238" y="40" width="204" height="116"/>
-      <text x="340" y="60" class="val am-t" text-anchor="middle">② 스레드 직접</text>
-      <text x="254" y="82" class="ann">std::jthread 로 구간을 나눠</text>
-      <text x="254" y="98" class="ann">각자 자기 몫만 계산</text>
-      <text x="254" y="122" class="ann ok-t">통제가 자유롭습니다</text>
-      <text x="254" y="140" class="ann rs-t">나누기·합치기를 직접 씁니다</text>
-
-      <rect class="bx" x="460" y="40" width="204" height="116"/>
-      <text x="562" y="60" class="val" text-anchor="middle">③ 스레드 풀</text>
-      <text x="476" y="82" class="ann">작업을 큐에 넣고</text>
-      <text x="476" y="98" class="ann">고정된 스레드가 꺼내 처리</text>
-      <text x="476" y="122" class="ann ok-t">작업이 많고 짧을 때 유리</text>
-      <text x="476" y="140" class="ann rs-t">표준에 없어 라이브러리를 씁니다</text>
-
-      <rect class="bx bx-warn" x="16" y="172" width="316" height="76"/>
-      <text x="32" y="192" class="val rs-t">공유 상태에 쓰는 순간 값이 사라집니다</text>
-      <text x="32" y="212" class="ann">스레드마다 부분 결과를 따로 모았다가 <tspan class="ok-t">마지막에 한 번만 합치세요</tspan></text>
-      <text x="32" y="230" class="ann">루프 안에서 락을 잡으면 코어를 늘려도 느려집니다</text>
-      <text x="32" y="246" class="ann rs-t">C++ 는 데이터 경쟁을 컴파일러가 막아 주지 않습니다</text>
-
-      <rect class="bx" x="348" y="172" width="316" height="76"/>
-      <text x="364" y="192" class="val">병렬화보다 먼저 볼 것</text>
-      <text x="364" y="212" class="ann">e02(캐시 배치) · e03(할당 줄이기)를 먼저 손보세요</text>
-      <text x="364" y="230" class="ann">단순 합산처럼 <tspan class="am-t">메모리 대역폭이 한계</tspan>인 작업은</text>
-      <text x="364" y="246" class="ann">코어를 늘려도 그대로입니다 — 측정으로 확인하세요</text>
+    <svg viewBox="0 0 680 266" role="img" aria-label="순차 구간이 10퍼센트일 때 코어를 늘리면 몇 배 빨라지는지 보여 주는 꺾은선 그래프. 암달의 법칙으로 계산하면 2코어 1.8배, 4코어 3.1배, 8코어 4.7배, 16코어 6.4배, 32코어 7.8배이고 아무리 늘려도 10배를 넘지 못한다. 점선은 코어 수만큼 빨라지는 이상적인 경우다.">
+      <text x="16" y="18" class="lbl">10%가 순차라면 — 코어를 늘려도 10배에서 막힙니다</text>
+      <path class="gr" d="M90 216 H590"/>
+      <text x="82" y="219" class="tk" text-anchor="end">0배</text>
+      <path class="gr" d="M90 182 H590"/>
+      <text x="82" y="185" class="tk" text-anchor="end">2배</text>
+      <path class="gr" d="M90 148 H590"/>
+      <text x="82" y="151" class="tk" text-anchor="end">4배</text>
+      <path class="gr" d="M90 114 H590"/>
+      <text x="82" y="117" class="tk" text-anchor="end">6배</text>
+      <path class="gr" d="M90 80 H590"/>
+      <text x="82" y="83" class="tk" text-anchor="end">8배</text>
+      <path class="base" d="M90 46 H590"/>
+      <text x="82" y="49" class="tk" text-anchor="end">10배</text>
+      <text x="90" y="232" class="tk" text-anchor="middle">1코어</text>
+      <text x="184" y="232" class="tk" text-anchor="middle">2코어</text>
+      <text x="278" y="232" class="tk" text-anchor="middle">4코어</text>
+      <text x="372" y="232" class="tk" text-anchor="middle">8코어</text>
+      <text x="466" y="232" class="tk" text-anchor="middle">16코어</text>
+      <text x="560" y="232" class="tk" text-anchor="middle">32코어</text>
+      <text x="596" y="49" class="ann rs-t">한계 10배</text>
+      <path class="li-t" d="M90 199 L114 196 L137 192 L161 187 L184 182 L208 176 L231 168 L255 159 L278 148 L302 135 L325 120 L349 102 L372 80"/>
+      <text x="362" y="78" class="ann" text-anchor="end">이상적인 경우</text>
+      <path class="li" d="M90 199 L184 185 L278 164 L372 136 L466 107 L560 83"/>
+      <circle class="dot" cx="90" cy="199" r="4"/>
+      <text x="90" y="190" class="ann cy-t" text-anchor="middle">1.0</text>
+      <circle class="dot" cx="184" cy="185" r="4"/>
+      <text x="184" y="202" class="ann cy-t" text-anchor="middle">1.8</text>
+      <circle class="dot" cx="278" cy="164" r="4"/>
+      <text x="278" y="181" class="ann cy-t" text-anchor="middle">3.1</text>
+      <circle class="dot" cx="372" cy="136" r="4"/>
+      <text x="372" y="153" class="ann cy-t" text-anchor="middle">4.7</text>
+      <circle class="dot" cx="466" cy="107" r="4"/>
+      <text x="466" y="124" class="ann cy-t" text-anchor="middle">6.4</text>
+      <circle class="dot" cx="560" cy="83" r="4"/>
+      <text x="560" y="100" class="ann cy-t" text-anchor="middle">7.8</text>
+      <text x="16" y="256" class="ann">실제로는 메모리 대역폭 때문에 이보다 일찍 평평해지기도 합니다</text>
     </svg>
-    <div class="cap">스레드를 늘리는 것보다 <b>합치는 지점을 줄이는 것</b>이 대개 더 큰 차이를 만듭니다.</div>
+    <div class="cap">코어를 두 배로 늘리는 것보다 <b>순차 10% 를 줄이는 편</b>이 나을 때가 많습니다. (암달의 법칙 계산값, 실측 아님)</div>
   </div>
 </section>
 
@@ -2399,10 +2413,10 @@ std::vector&lt;AtomicCounter&gt; counters(T);          // ✅</code></pre>
     해법은 <b>지역 변수에 누적하고 마지막에 한 번만 합치기</b>,
     그래도 공유해야 하면 <b><code>alignas(64)</code> 패딩</b>입니다.</div>
   <div class="diag rv">
-    <svg viewBox="0 0 680 280" role="img" aria-label="여러 코어가 서로 다른 변수를 만지는데도 느려지는 경우가 있다. 캐시는 64바이트 덩어리 단위로 관리되므로 두 변수가 같은 덩어리에 들어 있으면 한쪽이 쓸 때마다 다른 코어의 캐시가 무효화된다. 이것이 거짓 공유이며 변수 사이에 여백을 넣어 다른 덩어리로 떨어뜨리면 사라진다. 원자 연산 자체도 공짜가 아니어서 여러 코어가 같은 원자 변수를 다투면 확장이 멈춘다.">
+    <svg viewBox="0 0 680 288" role="img" aria-label="여러 코어가 서로 다른 변수를 만지는데도 느려지는 경우가 있다. 캐시는 64바이트 덩어리 단위로 관리되므로 두 변수가 같은 덩어리에 들어 있으면 한쪽이 쓸 때마다 다른 코어의 캐시가 무효화된다. 이것이 거짓 공유이며 변수 사이에 여백을 넣어 다른 덩어리로 떨어뜨리면 사라진다. 원자 연산 자체도 공짜가 아니어서 여러 코어가 같은 원자 변수를 다투면 확장이 멈춘다.">
       <text x="16" y="18" class="lbl">서로 다른 변수인데 왜 느려질까 — 거짓 공유</text>
 
-      <rect class="bx bx-warn" x="16" y="34" width="648" height="76"/>
+      <rect class="bx bx-warn" x="16" y="34" width="648" height="80"/>
       <text x="32" y="54" class="val">같은 캐시 라인(64바이트) 안에 있을 때</text>
       <rect class="bx bx-fw" x="32" y="62" width="140" height="24"/>
       <text x="102" y="78" class="ann" text-anchor="middle">counter[0] — 코어 A</text>
@@ -2411,16 +2425,16 @@ std::vector&lt;AtomicCounter&gt; counters(T);          // ✅</code></pre>
       <text x="330" y="78" class="ann">… 같은 64바이트 덩어리</text>
       <text x="32" y="104" class="ann">A 가 쓸 때마다 B 의 캐시가 무효화됩니다 — 서로 다른 변수인데도 계속 다툽니다</text>
 
-      <rect class="bx bx-ok" x="16" y="128" width="648" height="60"/>
-      <text x="32" y="148" class="val">여백을 넣어 다른 덩어리로 떨어뜨리면</text>
-      <text x="32" y="166" class="ann">각자 자기 캐시에서 처리합니다 — 코어 수만큼 그대로 빨라집니다</text>
-      <text x="32" y="182" class="ann">alignas(64) 로 정렬하거나, 아예 스레드마다 지역 변수로 세고 끝에 합치세요</text>
+      <rect class="bx bx-ok" x="16" y="132" width="648" height="64"/>
+      <text x="32" y="152" class="val">여백을 넣어 다른 덩어리로 떨어뜨리면</text>
+      <text x="32" y="170" class="ann">각자 자기 캐시에서 처리합니다 — 코어 수만큼 그대로 빨라집니다</text>
+      <text x="32" y="186" class="ann">alignas(64) 로 정렬하거나, 아예 스레드마다 지역 변수로 세고 끝에 합치세요</text>
 
-      <rect class="bx bx-warn" x="16" y="204" width="648" height="34"/>
-      <text x="340" y="225" font-size="11" text-anchor="middle">원자 연산도 공짜가 아닙니다 — 같은 변수를 여러 코어가 다투면 확장이 멈춥니다</text>
+      <rect class="bx bx-warn" x="16" y="212" width="648" height="34"/>
+      <text x="340" y="233" font-size="11" text-anchor="middle">원자 연산도 공짜가 아닙니다 — 같은 변수를 여러 코어가 다투면 확장이 멈춥니다</text>
 
-      <text x="16" y="256" class="lbl">스레드를 늘렸는데 안 빨라지면 이것부터 의심하세요 — 코드만 봐서는 절대 안 보입니다</text>
-      <text x="16" y="272" class="lbl">가장 좋은 해결은 애초에 공유하지 않는 것입니다 — 각자 세고 마지막에 한 번 합치세요</text>
+      <text x="16" y="264" class="lbl">스레드를 늘렸는데 안 빨라지면 이것부터 의심하세요 — 코드만 봐서는 절대 안 보입니다</text>
+      <text x="16" y="280" class="lbl">가장 좋은 해결은 애초에 공유하지 않는 것입니다 — 각자 세고 마지막에 한 번 합치세요</text>
     </svg>
     <div class="cap">"코어를 늘렸는데 그대로다" 의 흔한 정체가 <b>거짓 공유</b>입니다.</div>
   </div>

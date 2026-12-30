@@ -55,8 +55,8 @@ export const guides: Guide[] = [
       'CPython 내부',
     ],
     stats: [
-      { value: '22', label: '주제 탭' },
-      { value: '327', label: '섹션' },
+      { value: '24', label: '주제 탭' },
+      { value: '358', label: '섹션' },
       { value: '0', label: '설치 필요' },
     ],
   },
@@ -136,8 +136,8 @@ export const guides: Guide[] = [
       'WebRTC · OSR',
     ],
     stats: [
-      { value: '22', label: '주제 탭' },
-      { value: '318', label: '섹션' },
+      { value: '23', label: '주제 탭' },
+      { value: '330', label: '섹션' },
       { value: '0', label: '설치 필요' },
     ],
   },
@@ -222,8 +222,8 @@ export const guides: Guide[] = [
       '보안 운영',
     ],
     stats: [
-      { value: '19', label: '주제 탭' },
-      { value: '247', label: '섹션' },
+      { value: '21', label: '주제 탭' },
+      { value: '269', label: '섹션' },
       { value: '3', label: 'MSA·Kafka·대규모' },
     ],
   },

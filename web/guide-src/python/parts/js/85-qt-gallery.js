@@ -34,7 +34,7 @@ function qSlide(e, id){
   const tk = box.querySelector(".tk"), r = tk.getBoundingClientRect();
   const v = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 100);
   tk.querySelector(".fl").style.transform = `scaleX(${v / 100})`;
-  tk.querySelector(".hb").style.transform = `translate(-50%,-50%) translateX(${v}%)`;
+  tk.querySelector(".hb").style.left = v + "%";
   box.querySelector(".nv").textContent = v;
 }
 let qProgT = null;

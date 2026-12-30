@@ -97,7 +97,7 @@
   @parcel/*        번들러 일부
 
 WASM (wasm-bindgen)
-  esbuild-wasm     브라우저에서 도는 번들러
+  lightningcss-wasm  브라우저에서 도는 CSS 파서·변환기
   @swc/wasm-web    브라우저용 SWC
   rustpython-wasm
   각종 이미지·암호·압축 라이브러리
@@ -382,8 +382,8 @@ export declare function tokenize(
       <h4 class="mini" style="margin-top:0">타입 대응표</h4>
       <div class="tw"><table class="cheat" style="margin:0">
         <tr><th>JS / TS</th><th>Rust</th></tr>
-        <tr><td><code>number</code></td><td><code>i32</code> <code>u32</code> <code>f64</code></td></tr>
-        <tr><td><code>bigint</code></td><td><code>i64</code> <code>BigInt</code></td></tr>
+        <tr><td><code>number</code></td><td><code>i32</code> <code>u32</code> <code>i64</code> <code>f64</code></td></tr>
+        <tr><td><code>bigint</code></td><td><code>BigInt</code> <code>i64n</code></td></tr>
         <tr><td><code>string</code></td><td><code>String</code></td></tr>
         <tr><td><code>boolean</code></td><td><code>bool</code></td></tr>
         <tr><td><code>T[]</code></td><td><code>Vec&lt;T&gt;</code></td></tr>
@@ -396,10 +396,9 @@ export declare function tokenize(
         <tr><td><code>Error</code></td><td><code>napi::Error</code></td></tr>
         <tr><td>클래스</td><td><code>#[napi]</code> struct</td></tr>
       </table></div>
-      <pre class="code" data-lang="rust"><code>// i64 는 JS number 로 정확히 표현 안 됩니다 (2^53 한계)
-#[napi] pub fn big(n: i64) -&gt; i64 { n }        // → bigint 로 매핑됩니다
-#[napi(ts_return_type = "number")]              // 강제로 number 로 (주의)
-pub fn small(n: i64) -&gt; i64 { n }</code></pre>
+      <pre class="code" data-lang="rust"><code>// i64 는 JS number 로 넘어갑니다 — 2^53 을 넘으면 정확히 표현되지 않습니다 ★
+#[napi] pub fn big(n: i64) -&gt; i64 { n }          // → TS 에서 number (큰 값은 조용히 반올림)
+#[napi] pub fn exact(n: BigInt) -&gt; BigInt { n }  // → TS 에서 bigint (napi6 feature 필요)</code></pre>
     </div>
   </div>
 
@@ -478,7 +477,7 @@ switch (platform) {
   case 'linux':
     // glibc 인지 musl 인지 판별 ★
     const isMusl = !process.report ||
-      !/glibc|GNU/.test(process.report.getReport().header.glibcVersionRuntime)
+      !process.report.getReport().header.glibcVersionRuntime   // glibc 면 '2.31' 같은 버전, musl 이면 없음
     if (arch === 'x64') {
       nativeBinding = isMusl
         ? require('fastmod-linux-x64-musl')
@@ -550,6 +549,7 @@ ls -lh *.node
 
 // JS 평범한 객체 ↔ Rust 구조체 ★
 #[napi(object)]
+#[derive(Clone)]                         // first().cloned() 에 필요
 pub struct Point { pub x: f64, pub y: f64 }
 
 #[napi(object)]
@@ -716,7 +716,7 @@ native.tokenize("A B", { lowercase: false }) // 일부만 ★ JS 관례</code></
       <h4 class="mini" style="margin-top:0">숫자 타입 함정 ★</h4>
       <pre class="code" data-lang="text"><code>JS 의 number 는 f64 입니다 — 정수는 2^53 까지만 정확합니다.
 
-  #[napi] fn f(n: i64) -&gt; i64      → TS 에서 bigint
+  #[napi] fn f(n: i64) -&gt; i64      → TS 에서 number (2^53 넘으면 부정확 ★ · bigint 는 BigInt 타입)
   #[napi] fn g(n: i32) -&gt; i32      → TS 에서 number ✅
   #[napi] fn h(n: f64) -&gt; f64      → number ✅
 
@@ -726,8 +726,8 @@ native.tokenize("A B", { lowercase: false }) // 일부만 ★ JS 관례</code></
   · 타임스탬프(ms)는 f64 로 두면 2^53ms ≈ 28만년까지 안전합니다
 
 오버플로 동작
-  u32 자리에 -1 을 주면?          → 변환 에러 (napi 가 검사)
-  u32 자리에 2^40 을 주면?        → 변환 에러
+  u32 자리에 -1 을 주면?          → 에러 없이 4294967295 로 들어옵니다 ★ (하위 32비트로 잘림)
+  u32 자리에 2^40 을 주면?        → 에러 없이 0 으로 잘립니다 → 범위가 중요하면 f64 로 받아 직접 검사
   f64 자리에 NaN 을?              → NaN 그대로 들어옵니다 ★ 직접 검사하세요
 
   if !x.is_finite() {
@@ -804,7 +804,7 @@ bench('js add', () =&gt; 1 + 2)
       <rect class="bx bx-ok" x="16" y="50" width="200" height="28"/>
       <text x="32" y="69" class="ann ok-t">number · boolean</text>
       <path class="fl ar" d="M220 64 L240 64"/>
-      <rect class="bx bx-ok" x="244" y="50" width="170" height="28"/>
+      <rect class="bx bx-ok" x="244" y="50" width="160" height="28"/>
       <text x="260" y="69" class="ann ok-t">f64 · i32 · bool</text>
       <rect class="bx bx-ok" x="432" y="50" width="232" height="28"/>
       <text x="448" y="69" class="ann ok-t">없음 — 값 그대로 전달됩니다</text>
@@ -812,7 +812,7 @@ bench('js add', () =&gt; 1 + 2)
       <rect class="bx bx-hi" x="16" y="84" width="200" height="28"/>
       <text x="32" y="103" class="ann am-t">Array</text>
       <path class="fl ar" d="M220 98 L240 98"/>
-      <rect class="bx bx-hi" x="244" y="84" width="170" height="28"/>
+      <rect class="bx bx-hi" x="244" y="84" width="160" height="28"/>
       <text x="260" y="103" class="ann am-t">Vec&lt;T&gt;</text>
       <rect class="bx bx-hi" x="432" y="84" width="232" height="28"/>
       <text x="448" y="103" class="ann">원소 개수만큼 복사 — 길면 부담됩니다</text>
@@ -820,7 +820,7 @@ bench('js add', () =&gt; 1 + 2)
       <rect class="bx bx-hi" x="16" y="118" width="200" height="28"/>
       <text x="32" y="137" class="ann am-t">object · { a, b }</text>
       <path class="fl ar" d="M220 132 L240 132"/>
-      <rect class="bx bx-hi" x="244" y="118" width="170" height="28"/>
+      <rect class="bx bx-hi" x="244" y="118" width="160" height="28"/>
       <text x="260" y="137" class="ann am-t">#[napi(object)] struct</text>
       <rect class="bx bx-hi" x="432" y="118" width="232" height="28"/>
       <text x="448" y="137" class="ann">필드마다 읽어 복사 — 얕지 않습니다</text>
@@ -828,7 +828,7 @@ bench('js add', () =&gt; 1 + 2)
       <rect class="bx bx-warn" x="16" y="152" width="200" height="28"/>
       <text x="32" y="171" class="ann rs-t">string</text>
       <path class="fl ar ar-rs" style="stroke:#f87171" d="M220 166 L240 166"/>
-      <rect class="bx bx-warn" x="244" y="152" width="170" height="28"/>
+      <rect class="bx bx-warn" x="244" y="152" width="160" height="28"/>
       <text x="260" y="171" class="ann rs-t">String</text>
       <rect class="bx bx-warn" x="432" y="152" width="232" height="28"/>
       <text x="448" y="171" class="ann rs-t">UTF-16 → UTF-8 재인코딩 — 가장 비쌈</text>
@@ -836,7 +836,7 @@ bench('js add', () =&gt; 1 + 2)
       <rect class="bx bx-fw" x="16" y="186" width="200" height="28"/>
       <text x="32" y="205" class="ann rs-t">Buffer · TypedArray</text>
       <path class="fl ar ar-gn" style="stroke:#4ade80" d="M220 200 L240 200"/>
-      <rect class="bx bx-fw" x="244" y="186" width="170" height="28"/>
+      <rect class="bx bx-fw" x="244" y="186" width="160" height="28"/>
       <text x="260" y="205" class="ann rs-t">&amp;[u8]</text>
       <rect class="bx bx-ok" x="432" y="186" width="232" height="28"/>
       <text x="448" y="205" class="ann ok-t">복사 없음 — 같은 메모리를 빌립니다</text>
@@ -1090,8 +1090,8 @@ pub fn process_range(mut data: Uint8Array, start: u32, len: u32) {
     <div class="card">
       <h4 class="mini" style="margin-top:0">복사가 실제로 일어나는지 확인</h4>
       <pre class="code" data-lang="javascript"><code>// ① 메모리 사용량으로 확인
-const before = process.memoryUsage()
 const buf = Buffer.allocUnsafe(100 * 1024 * 1024)   // 100MB
+const before = process.memoryUsage()               // ★ 버퍼를 만든 '뒤'에 재야 합니다
 native.checksum(buf)
 const after = process.memoryUsage()
 console.log('external', (after.external - before.external) / 1e6, 'MB')
@@ -1123,23 +1123,23 @@ console.log(b)     // 바뀌었으면 같은 메모리를 본 것입니다 ★</
     자주 호출된다면 <b>출력 버퍼를 받아 재사용</b>하게 만들고,
     <b>Buffer 를 오래 보관하려면 <code>to_vec()</code> 으로 복사</b>하거나 <code>Buffer</code> 자체를 필드로 두세요.</div>
   <div class="diag rv">
-    <svg viewBox="0 0 680 236" role="img" aria-label="Node 의 버퍼를 Rust 로 넘길 때 복사해서 벡터로 받으면 메모리를 두 배로 쓰고 길이에 비례하는 시간이 든다. 반대로 슬라이스로 빌려 받으면 같은 메모리를 그대로 들여다보므로 비용이 사실상 없다. 다만 빌리는 동안 자바스크립트 쪽에서 그 버퍼가 사라지면 안 되므로, 함수가 반환되기 전까지만 쓰거나 소유권을 명시적으로 넘겨받아야 한다.">
+    <svg viewBox="0 0 680 244" role="img" aria-label="Node 의 버퍼를 Rust 로 넘길 때 복사해서 벡터로 받으면 메모리를 두 배로 쓰고 길이에 비례하는 시간이 든다. 반대로 슬라이스로 빌려 받으면 같은 메모리를 그대로 들여다보므로 비용이 사실상 없다. 다만 빌리는 동안 자바스크립트 쪽에서 그 버퍼가 사라지면 안 되므로, 함수가 반환되기 전까지만 쓰거나 소유권을 명시적으로 넘겨받아야 한다.">
       <text x="16" y="18" class="lbl">버퍼를 넘길 때 — 복사하느냐 빌리느냐</text>
 
-      <rect class="bx bx-warn" x="16" y="34" width="648" height="60"/>
+      <rect class="bx bx-warn" x="16" y="34" width="648" height="64"/>
       <text x="32" y="54" class="val">복사 — Buffer → Vec&lt;u8&gt;</text>
       <text x="32" y="72" class="ann">같은 내용이 메모리에 두 벌 생기고, 길이에 비례하는 시간이 듭니다</text>
       <text x="32" y="88" class="ann">100MB 파일이면 복사만으로 수십 밀리초 — 이후 계산은 안전하고 자유롭습니다</text>
 
-      <rect class="bx bx-ok" x="16" y="104" width="648" height="60"/>
-      <text x="32" y="124" class="val">빌리기 — Buffer → &amp;[u8]</text>
-      <text x="32" y="142" class="ann">같은 메모리를 그대로 봅니다 — 넘기는 비용이 사실상 0 입니다</text>
-      <text x="32" y="158" class="ann">대신 빌린 동안 JS 쪽에서 그 버퍼가 사라지면 안 됩니다</text>
+      <rect class="bx bx-ok" x="16" y="108" width="648" height="64"/>
+      <text x="32" y="128" class="val">빌리기 — Buffer → &amp;[u8]</text>
+      <text x="32" y="146" class="ann">같은 메모리를 그대로 봅니다 — 넘기는 비용이 사실상 0 입니다</text>
+      <text x="32" y="162" class="ann">대신 빌린 동안 JS 쪽에서 그 버퍼가 사라지면 안 됩니다</text>
 
-      <rect class="bx bx-hi" x="16" y="180" width="648" height="34"/>
-      <text x="340" y="201" font-size="11" text-anchor="middle">동기 함수 안에서만 쓴다면 빌리기 · 비동기로 넘긴다면 복사하거나 소유권을 받기</text>
+      <rect class="bx bx-hi" x="16" y="188" width="648" height="34"/>
+      <text x="340" y="209" font-size="11" text-anchor="middle">동기 함수 안에서만 쓴다면 빌리기 · 비동기로 넘긴다면 복사하거나 소유권을 받기</text>
 
-      <text x="16" y="228" class="lbl">결과를 돌려줄 때도 같습니다 — Vec 을 그대로 넘기면 소유권이 넘어가 추가 복사가 없습니다</text>
+      <text x="16" y="236" class="lbl">결과를 돌려줄 때도 같습니다 — Vec 을 그대로 넘기면 소유권이 넘어가 추가 복사가 없습니다</text>
     </svg>
     <div class="cap">경계에서 잃는 성능의 대부분은 계산이 아니라 <b>같은 바이트를 다시 쓰는 일</b>입니다.</div>
   </div>
@@ -1202,7 +1202,9 @@ pub async fn read_file(path: String) -&gt; Result&lt;Buffer&gt; {
 
 #[napi]
 pub async fn fetch_and_parse(url: String) -&gt; Result&lt;String&gt; {
-    let body = reqwest::get(&amp;url).await?.text().await?;
+    let to_err = |e: reqwest::Error| Error::from_reason(e.to_string());   // 자동 변환되지 않습니다
+    let body = reqwest::get(&amp;url).await.map_err(to_err)?
+        .text().await.map_err(to_err)?;
     Ok(parse(&amp;body))
 }
 
@@ -1321,9 +1323,11 @@ h.enable()
 // 부하를 주고
 for (let i = 0; i &lt; 100; i++) native.heavySync(data)
 
-h.disable()
-console.log('평균', h.mean / 1e6, 'ms')
-console.log('최대', h.max / 1e6, 'ms')      // ★ 이 값이 크면 막고 있는 것
+setTimeout(() =&gt; {          // ★ 루프가 한 바퀴 돌아야 지연이 기록됩니다
+  h.disable()
+  console.log('평균', h.mean / 1e6, 'ms')
+  console.log('최대', h.max / 1e6, 'ms')      // ★ 이 값이 크면 막고 있는 것
+}, 50)
 
 // 운영에서는 지표로 내보내세요
 //   p99 이벤트 루프 지연이 급증하면 동기 네이티브 호출을 의심
@@ -1792,8 +1796,9 @@ impl Buffer2D {
 }
 
 // ❗ &amp;Buffer2D 와 &amp;mut self 를 동시에 — 같은 객체면?
-//   self.blit(self, 0, 0) 을 JS 에서 하면 napi-rs 가 막습니다
-//   (PyO3 의 Already borrowed 와 같은 상황 · 🐍 y05)</code></pre>
+//   a.blit(a, 0, 0) 처럼 같은 인스턴스를 넘기면 &amp;mut 와 &amp; 가 겹칩니다.
+//   napi-rs 가 막아 준다고 가정하지 말고 JS 래퍼에서 막으세요 (src === this 검사)
+//   (PyO3 는 같은 상황을 Already borrowed 예외로 막습니다 · 🐍 y05)</code></pre>
     </div>
     <div class="card">
       <h4 class="mini" style="margin-top:0">자원 정리 — Drop 과 close()</h4>
@@ -1978,7 +1983,7 @@ v8.writeHeapSnapshot('/tmp/heap.heapsnapshot')
   </div>
 
   <div class="diag rv">
-    <svg viewBox="0 0 680 250" role="img" aria-label="네이티브 애드온과 WebAssembly 를 비교한 그림. 애드온은 플랫폼마다 빌드해야 하지만 시스템 API 를 전부 쓸 수 있고 속도가 가장 빠르다. WebAssembly 는 한 번 빌드해 Node 와 브라우저 양쪽에서 돌고 샌드박스 안이라 안전하지만 파일과 소켓 접근에 제약이 있고 속도는 네이티브의 절반에서 팔 할 수준이다.">
+    <svg viewBox="0 0 680 254" role="img" aria-label="네이티브 애드온과 WebAssembly 를 비교한 그림. 애드온은 플랫폼마다 빌드해야 하지만 시스템 API 를 전부 쓸 수 있고 속도가 가장 빠르다. WebAssembly 는 한 번 빌드해 Node 와 브라우저 양쪽에서 돌고 샌드박스 안이라 안전하지만 파일과 소켓 접근에 제약이 있고 속도는 네이티브의 절반에서 팔 할 수준이다.">
       <text x="16" y="18" class="lbl">napi-rs 애드온과 wasm-bindgen — 갈림길은 '어디서 돌 것인가'</text>
 
       <rect class="bx bx-ok" x="16" y="36" width="320" height="150"/>
@@ -1997,7 +2002,7 @@ v8.writeHeapSnapshot('/tmp/heap.heapsnapshot')
       <text x="360" y="146" class="ann rs-t">파일 · 소켓 접근에 제약이 있습니다</text>
       <text x="360" y="166" class="ann rs-t">네이티브의 50~80% 속도</text>
 
-      <rect class="bx bx-hi" x="16" y="200" width="648" height="42"/>
+      <rect class="bx bx-hi" x="16" y="200" width="648" height="46"/>
       <text x="32" y="220" class="val">고르는 기준</text>
       <text x="32" y="236" class="ann">브라우저에서도 돌아야 하면 WASM · 서버에서만 쓰고 성능이 최우선이면 애드온 · 둘 다 필요하면 코어를 공유하고 껍데기만 두 벌</text>
     </svg>
@@ -2019,7 +2024,7 @@ cd fastwasm
 wasm-pack build --target web       # &lt;script type="module"&gt; 로 직접
 wasm-pack build --target bundler   # webpack · vite 등 번들러용
 wasm-pack build --target nodejs    # Node 에서 require
-wasm-pack build --release          # 최적화 ★ 크기가 크게 줄어듭니다
+wasm-pack build --release          # 최적화 ★ (기본값이 release · --dev 면 훨씬 큽니다)
 
 # 결과: pkg/
 #   fastwasm_bg.wasm      실제 바이너리
@@ -2148,7 +2153,7 @@ ctx.putImageData(new ImageData(view, 640, 480), 0, 0)   // JS 가 바로 봅니�
 wasm-bindgen = "0.2"
 js-sys = "0.3"
 web-sys = { version = "0.3", features = [
-    "console", "Window", "Document", "HtmlCanvasElement",
+    "console", "Window", "Document", "Element", "HtmlCanvasElement",
     "CanvasRenderingContext2d", "Performance",
 ] }
 console_error_panic_hook = "0.1"     # 패닉을 콘솔에 보이게 ★</code></pre>
@@ -2483,7 +2488,7 @@ RUSTFLAGS="-C link-arg=--initial-memory=16777216" cargo build</code></pre>
       <h4 class="mini" style="margin-top:0">할당자 교체와 no_std</h4>
       <pre class="code" data-lang="toml"><code># 기본 할당자(dlmalloc)는 코드가 큽니다
 [dependencies]
-wee_alloc = "0.4"          # 아주 작지만 느립니다 (유지보수 주의)
+wee_alloc = "0.4"          # 아주 작지만 느립니다 (유지보수 중단 · RUSTSEC 권고 — 새 코드엔 아래 대안)
 # 또는 talc · lol_alloc</code></pre>
       <pre class="code" data-lang="rust"><code>#[global_allocator]
 static ALLOC: wee_alloc::WeeAlloc = wee_alloc::WeeAlloc::INIT;
@@ -2722,7 +2727,7 @@ set -e
 for img in node:20 node:20-alpine node:18; do
   echo "=== $img ==="
   docker run --rm "$img" sh -c "
-    npm i -g fastmod@latest &amp;&amp;
+    cd /tmp &amp;&amp; npm i fastmod@latest &amp;&amp;
     node -e \"const f=require('fastmod'); console.log(f.sumSquares(10))\"
   "
 done
@@ -2735,7 +2740,7 @@ docker run --rm --platform linux/arm64 node:20 sh -c "npm i fastmod &amp;&amp; .
     npm dist-tag add fastmod@0.9.0 latest
 
 ★ 되돌릴 수 있게
-  · npm unpublish 는 24시간 제한이 있고 권장되지 않습니다
+  · npm unpublish 는 게시 후 72시간 안에만 자유롭고, 권장되지 않습니다
   · 대신 패치 버전을 올려 다시 배포하는 것이 정석입니다
   · deprecate 로 경고를 남길 수 있습니다
       npm deprecate fastmod@1.0.1 "설치 문제가 있습니다. 1.0.2 를 쓰세요"</code></pre>
@@ -2807,34 +2812,34 @@ npx package-size fastmod
     <b>WASM 폴백</b>을 두면 어떤 플랫폼에서도 동작하고,
     <b>CI 에서만 배포 + provenance</b> 로 신뢰를 확보하세요. 다음은 <b>🔗 C ABI · FFI 탭</b>입니다.</div>
   <div class="diag rv">
-    <svg viewBox="0 0 680 252" role="img" aria-label="네이티브 애드온을 배포할 때 미리 빌드한 바이너리를 함께 올리면 사용자는 설치할 때 자기 환경에 맞는 파일을 내려받기만 하면 되어 몇 초 만에 끝난다. 미리 빌드한 파일이 없으면 사용자 컴퓨터에서 직접 컴파일해야 하므로 Rust 도구 사슬이 필요하고 몇 분이 걸리며 환경에 따라 실패하기도 한다. 그래서 주요 운영체제와 아키텍처 조합을 CI 에서 미리 빌드해 두는 것이 사실상 필수다.">
+    <svg viewBox="0 0 680 256" role="img" aria-label="네이티브 애드온을 배포할 때 미리 빌드한 바이너리를 함께 올리면 사용자는 설치할 때 자기 환경에 맞는 파일을 내려받기만 하면 되어 몇 초 만에 끝난다. 미리 빌드한 파일이 없으면 사용자 컴퓨터에서 직접 컴파일해야 하므로 Rust 도구 사슬이 필요하고 몇 분이 걸리며 환경에 따라 실패하기도 한다. 그래서 주요 운영체제와 아키텍처 조합을 CI 에서 미리 빌드해 두는 것이 사실상 필수다.">
       <text x="16" y="18" class="lbl">설치 경험 — 미리 빌드해 두었느냐로 갈립니다</text>
 
-      <rect class="bx bx-ok" x="16" y="34" width="320" height="76"/>
+      <rect class="bx bx-ok" x="16" y="34" width="320" height="80"/>
       <text x="176" y="54" font-size="11" text-anchor="middle">미리 빌드가 있을 때</text>
       <text x="176" y="74" class="ann" text-anchor="middle">npm install 이 맞는 파일만 내려받습니다</text>
       <text x="176" y="90" class="ann" text-anchor="middle">몇 초 · 도구 사슬 불필요</text>
       <text x="176" y="104" class="ann" text-anchor="middle">CI 에서도 그대로 통과합니다</text>
 
-      <rect class="bx bx-warn" x="344" y="34" width="320" height="76"/>
+      <rect class="bx bx-warn" x="344" y="34" width="320" height="80"/>
       <text x="504" y="54" font-size="11" text-anchor="middle">없을 때</text>
       <text x="504" y="74" class="ann" text-anchor="middle">사용자 PC 에서 직접 컴파일합니다</text>
       <text x="504" y="90" class="ann" text-anchor="middle">Rust 설치 필요 · 몇 분 · 실패 가능</text>
       <text x="504" y="104" class="ann" text-anchor="middle">"설치가 안 돼요" 문의의 주범입니다</text>
 
-      <rect class="bx" x="16" y="130" width="648" height="76"/>
-      <text x="340" y="150" font-size="11" text-anchor="middle">CI 에서 만들어 둘 조합</text>
-      <rect class="bx bx-ok" x="34" y="160" width="152" height="30"/>
-      <text x="110" y="179" class="ann" text-anchor="middle">linux x64 · arm64</text>
-      <rect class="bx bx-ok" x="194" y="160" width="152" height="30"/>
-      <text x="270" y="179" class="ann" text-anchor="middle">macOS x64 · arm64</text>
-      <rect class="bx bx-ok" x="354" y="160" width="140" height="30"/>
-      <text x="424" y="179" class="ann" text-anchor="middle">windows x64</text>
-      <rect class="bx bx-hi" x="502" y="160" width="144" height="30"/>
-      <text x="574" y="179" class="ann" text-anchor="middle">musl (알파인) 별도</text>
+      <rect class="bx" x="16" y="134" width="648" height="76"/>
+      <text x="340" y="154" font-size="11" text-anchor="middle">CI 에서 만들어 둘 조합</text>
+      <rect class="bx bx-ok" x="34" y="164" width="152" height="30"/>
+      <text x="110" y="183" class="ann" text-anchor="middle">linux x64 · arm64</text>
+      <rect class="bx bx-ok" x="194" y="164" width="152" height="30"/>
+      <text x="270" y="183" class="ann" text-anchor="middle">macOS x64 · arm64</text>
+      <rect class="bx bx-ok" x="354" y="164" width="140" height="30"/>
+      <text x="424" y="183" class="ann" text-anchor="middle">windows x64</text>
+      <rect class="bx bx-hi" x="502" y="164" width="144" height="30"/>
+      <text x="574" y="183" class="ann" text-anchor="middle">musl (알파인) 별도</text>
 
-      <text x="16" y="228" class="lbl">알파인 리눅스는 표준 리눅스 빌드가 안 돕니다 — 도커를 쓴다면 musl 빌드를 꼭 넣으세요</text>
-      <text x="16" y="244" class="lbl">napi-rs 의 CI 템플릿이 이 매트릭스를 그대로 만들어 줍니다 — 직접 짜지 마세요</text>
+      <text x="16" y="232" class="lbl">알파인 리눅스는 표준 리눅스 빌드가 안 돕니다 — 도커를 쓴다면 musl 빌드를 꼭 넣으세요</text>
+      <text x="16" y="248" class="lbl">napi-rs 의 CI 템플릿이 이 매트릭스를 그대로 만들어 줍니다 — 직접 짜지 마세요</text>
     </svg>
     <div class="cap">네이티브 패키지의 성패는 성능이 아니라 <b>설치가 조용히 끝나는가</b>에서 갈립니다.</div>
   </div>

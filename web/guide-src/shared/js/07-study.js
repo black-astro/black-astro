@@ -47,7 +47,7 @@
   function doneBtn(id, big){
     const b = document.createElement("button");
     b.type = "button"; b.className = "lx-done"; b.dataset.sec = id;
-    b.textContent = big ? "이 섹션 다 읽음" : "다 읽음";
+    b.textContent = big ? "이 절을 읽었습니다" : "다 읽음";
     b.title = "다 읽은 섹션으로 표시 (다시 누르면 취소)";
     return b;
   }
@@ -57,48 +57,20 @@
     const meta = document.createElement("span");
     meta.className = "lx-meta";
     meta.innerHTML = '<span class="rt">약 ' + minutes(s) + "분</span>";
-    meta.appendChild(doneBtn(s.id));
-    const no = Q(".no", head);
-    if (no) no.after(meta); else head.prepend(meta);
+    (Q("h2", head) || head.lastElementChild).after(meta);
 
     const foot = document.createElement("div");
     foot.className = "lx-foot";
     foot.appendChild(doneBtn(s.id, true));
-    const nx = secs[i + 1];
-    if (nx){
-      const same = paneOf(nx) === paneOf(s);
-      const a = document.createElement("a");
-      a.className = "lx-next"; a.href = "#" + nx.id;
-      a.innerHTML = "<small>" + (same ? "다음 섹션" : "다음 탭 · " + esc(tabLabel(tabOf(nx)))) +
-        "</small><b></b><i aria-hidden=\"true\">→</i>";
-      Q("b", a).textContent = titleOf(nx);
-      foot.appendChild(a);
-    }
     s.appendChild(foot);
   });
   function esc(t){ return String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-  function nextTab(t){ const i = tabOrder.indexOf(t); return i >= 0 ? tabOrder[i + 1] : null; }
-  function firstOfTab(t){ return t ? Q("#pane-" + t + " section.sec[id]") : null; }
-  // 탭 경계의 "다음"은 문서 순서가 아니라 탭바 순서를 따른다
-  QA(".lx-foot .lx-next").forEach(a => {
-    const s = a.closest("section.sec");
-    const nx = document.getElementById(a.getAttribute("href").slice(1));
-    if (!nx || paneOf(nx) === paneOf(s)) return;
-    const t = nextTab(tabOf(s)), f = firstOfTab(t);
-    if (!f){ a.remove(); return; }
-    a.href = "#" + f.id;
-    Q("small", a).textContent = "다음 탭 · " + tabLabel(t);
-    Q("b", a).textContent = titleOf(f);
-  });
-
   document.addEventListener("click", e => {
     const b = e.target.closest(".lx-done");
     if (!b) return;
     const id = b.dataset.sec;
     if (S.done[id]) delete S.done[id]; else S.done[id] = 1;
     save(); paint();
-    // 섹션 끝에서 "다 읽음"을 누르면 다음 섹션 버튼으로 시선을 옮긴다
-    if (S.done[id] && b.closest(".lx-foot")) b.closest(".lx-foot").querySelector(".lx-next")?.focus({preventScroll:true});
   });
 
   /* ---------- ② 진도 표시 ---------- (막대 · 목차 머리는 13-chrome.html 이 미리 만든다) */
@@ -111,7 +83,7 @@
       s.classList.toggle("is-done", d);
       QA('.lx-done[data-sec="' + s.id + '"]', s).forEach(b => {
         b.setAttribute("aria-pressed", d ? "true" : "false");
-        b.textContent = b.closest(".lx-foot") ? (d ? "다 읽었어요" : "이 섹션 다 읽음") : (d ? "읽음" : "다 읽음");
+        b.textContent = b.closest(".lx-foot") ? (d ? "읽었습니다" : "이 절을 읽었습니다") : (d ? "읽음" : "다 읽음");
       });
     }
     QA("nav.side a[href^='#']").forEach(a => a.classList.toggle("done", !!S.done[a.getAttribute("href").slice(1)]));
@@ -129,7 +101,7 @@
     sideUpdate(byTab);
     const tot = secs.length, dn = secs.filter(s => S.done[s.id]).length, pct = tot ? Math.round(dn / tot * 100) : 0;
     const sum = Q(".lx-pop .lx-sum");
-    if (sum) sum.innerHTML = "이 가이드 <b>" + dn + " / " + tot + "</b> 섹션을 읽었습니다.";
+    if (sum) sum.innerHTML = "이 가이드 <b>" + dn + " / " + tot + "</b> 절을 읽었습니다.";
     const pc = Q(".lx-pop .lx-pct"); if (pc) pc.textContent = pct + "%";
     const pb = Q(".lx-pop .lx-pbar i"); if (pb) pb.style.transform = "scaleX(" + (tot ? dn / tot : 0) + ")";
   }
@@ -154,68 +126,18 @@
       };
       window.switchTab.lxWrapped = true;
     }
-    // 읽는 섹션이 사이드바 밖으로 나가면 따라간다 (사이드바만 스크롤 · 본문은 그대로)
-    // 스크롤할 때마다 맞추면 사용자가 내려 둔 사이드바를 계속 끌어당긴다 — 그래서
-    //  ① 현재 섹션이 '바뀐 순간'에만 ② 완전히 안 보일 때만 ③ 보일 만큼만 한 번 옮기고
-    //  ④ 마우스가 사이드바 위에 있으면 손대지 않고
-    //  ⑤ 사용자가 사이드바를 직접 굴렸으면 링크를 누르거나 탭을 바꿀 때까지 따라가지 않는다.
-    let tk = 0, last = null, hover = false, manual = false;
-    side.addEventListener("pointerenter", () => { hover = true; });
-    side.addEventListener("pointerleave", () => { hover = false; });
-    ["wheel", "touchmove"].forEach(ev =>
-      side.addEventListener(ev, () => { manual = true; }, { passive:true }));
-    side.addEventListener("pointerdown", e => {          // 스크롤바 끌기
-      if (!e.target.closest("a,button")) manual = true;
-    }, { passive:true });
-    side.addEventListener("click", e => { if (e.target.closest("a,button")) manual = false; });
-    if (typeof window.switchTab === "function"){
-      const sw = window.switchTab;
-      window.switchTab = function(){ manual = false; last = null; return sw.apply(this, arguments); };
-      window.switchTab.lxWrapped = true;
-    }
-    addEventListener("scroll", () => {
-      if (tk) return;
-      tk = requestAnimationFrame(() => {
-        tk = 0;
-        const a = Q("nav.side .navset.on a.on");
-        if (!a || a === last) return;
-        last = a;
-        if (hover || manual) return;
-        const sr = side.getBoundingClientRect(), ar = a.getBoundingClientRect();
-        if (ar.top < sr.top) side.scrollTop += ar.top - sr.top - 24;
-        else if (ar.bottom > sr.bottom) side.scrollTop += ar.bottom - sr.bottom + 24;
-      });
-    }, { passive:true });
   })();
-  // 탭 줄이 가로로 밀릴 때 현재 탭이 가려지지 않게 가운데 쪽으로 (05-nav 가 그룹을 바꾸며 scrollLeft=0 으로 되돌린 뒤에)
-  function revealTab(){
-    const row = Q("#tabrow"), b = row && Q("button.on", row);
-    if (!b || row.scrollWidth <= row.clientWidth) return;
-    const l = b.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft, r = l + b.offsetWidth;
-    if (l < row.scrollLeft + 16 || r > row.scrollLeft + row.clientWidth - 24)
-      row.scrollTo({ left:Math.max(0, l - (row.clientWidth - b.offsetWidth) / 2) });
-  }
-  addEventListener("resize", () => setTimeout(revealTab, 0));
   function sideUpdate(byTab){
     if (!side) return;
-    setTimeout(revealTab, 0);              // rAF 는 창이 가려지면 멈추므로 타이머로
     const cur = typeof currentTab === "string" ? currentTab : (Q(".pane.on")?.id || "").replace(/^pane-/, "");
-    const curG = tabBtns.find(b => b.dataset.t === cur)?.dataset.g;
-    grpBtns.forEach(g => {
-      let n = 0, d = 0;
-      tabBtns.filter(b => b.dataset.g === g.dataset.g).forEach(b => { const c = byTab[b.dataset.t]; if (c){ n += c.n; d += c.d; } });
-      g.style.setProperty("--gp", n ? d / n : 0);
-      g.title = (g.title.split(" — ")[0]) + (n ? " — 진도 " + d + " / " + n : "");
-    });
-    QA("nav.side .lx-tabs").forEach(l => l.classList.toggle("open", l.dataset.g === curG));
     QA("nav.side .lx-tabs button").forEach(t => {
       const c = byTab[t.dataset.t] || { n:0, d:0 };
       const on = t.dataset.t === cur;
       t.classList.toggle("on", on);
       t.setAttribute("aria-current", on ? "page" : "false");
       t.classList.toggle("full", c.n > 0 && c.d === c.n);
-      Q(".fr", t).textContent = c.d ? c.d + "/" + c.n : c.n;
-      t.title = Q(".nm", t).textContent + " — " + c.n + "섹션" + (c.d ? ", " + c.d + "개 읽음" : "");
+      Q(".fr", t).textContent = c.d ? c.d + "/" + c.n : "";
+      t.title = Q(".nm", t).textContent + " — " + c.n + "개 절" + (c.d ? ", " + c.d + "개 읽음" : "");
     });
   }
 
@@ -225,6 +147,7 @@
   const applyPrefs = () => { if (typeof LX.applyPrefs === "function") LX.applyPrefs(); };
   LX.onReset = () => { S.done = {}; save(); };
   LX.onPrefs = () => paint();
+  LX.study = S; LX.saveStudy = save; LX.titleOf = titleOf;
 
   /* ---------- ③-b 언어 비교 화살표 ----------
      "자바 → 코틀린"처럼 다른 언어와 나란히 비교하는 두 칸 사이에 화살표를 세운다
@@ -406,23 +329,24 @@
   const rgb = s => { const m = String(s).match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return { r:p[0], g:p[1], b:p[2], a:p.length > 3 ? p[3] : 1 }; };
   const lumOf = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c.r) + .7152 * f(c.g) + .0722 * f(c.b); };
   function inkFix(svg){
-    if (!svg || svg.dataset.lxInk || document.documentElement.getAttribute("data-theme") !== "light") return;
+    if (!svg || svg.dataset.lxInk) return;
+    const dark = document.documentElement.getAttribute("data-theme") !== "light", paper = dark ? { r:32, g:35, b:40, a:1 } : { r:255, g:255, b:255, a:1 };
     svg.dataset.lxInk = "1";
-    // 반투명 채움은 흰 캔버스와 합성한 실제 색으로 본다
-    const onWhite = c => ({ r:c.r * c.a + 255 * (1 - c.a), g:c.g * c.a + 255 * (1 - c.a), b:c.b * c.a + 255 * (1 - c.a), a:1 });
+    // 반투명 채움은 그림 바탕과 합성한 실제 색으로 본다
+    const onPaper = c => ({ r:c.r * c.a + paper.r * (1 - c.a), g:c.g * c.a + paper.g * (1 - c.a), b:c.b * c.a + paper.b * (1 - c.a), a:1 });
     const shapes = [...svg.querySelectorAll("rect,circle,ellipse,polygon")]
-      .map(s => ({ b:s.getBBox(), f:rgb(getComputedStyle(s).fill) })).filter(o => o.f && o.f.a > .05);
+      .map(s => { const cs = getComputedStyle(s), f = rgb(cs.fill); if (f) f.a *= +cs.fillOpacity * +cs.opacity; return { b:s.getBBox(), f }; }).filter(o => o.f && o.f.a > .05);
     for (const tx of svg.querySelectorAll("text")){
       const c = rgb(getComputedStyle(tx).fill);
       if (!c) continue;
       const b = tx.getBBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2;
-      let bg = { r:255, g:255, b:255, a:1 };
+      let bg = paper;
       // 아래에서 위로 겹친 순서대로 합성 (문서 순서 = 그리기 순서)
       for (const o of shapes) if (cx >= o.b.x && cx <= o.b.x + o.b.width && cy >= o.b.y && cy <= o.b.y + o.b.height)
         bg = { r:o.f.r * o.f.a + bg.r * (1 - o.f.a), g:o.f.g * o.f.a + bg.g * (1 - o.f.a), b:o.f.b * o.f.a + bg.b * (1 - o.f.a), a:1 };
-      const L1 = lumOf(onWhite(c)), L2 = lumOf(bg);
-      if ((Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05) >= 3) continue;
-      tx.classList.add(L2 > .3 ? "lx-ink" : "lx-inv");    // 밝은 칸엔 짙은 글자, 어두운 칸엔 흰 글자
+      const L1 = lumOf(onPaper(c)), L2 = lumOf(bg);
+      if ((Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05) >= (dark ? 3.6 : 3)) continue;
+      tx.classList.add(L2 > .19 ? "lx-ink" : "lx-inv");    // 밝은 칸엔 짙은 글자, 어두운 칸엔 흰 글자
     }
   }
   window.lxInkFix = inkFix;            // 검증 스크립트용 (브라우저 스모크에서 직접 호출)

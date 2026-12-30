@@ -162,7 +162,7 @@ g++ -fsanitize=address ...
 #   ERROR: AddressSanitizer: odr-violation
 
 # ④ 심볼 크기 비교 — 같은 심볼인데 크기가 다르면 의심
-nm -S --defined-only a.o b.o | sort -k3 | awk '{print $2, $3}' | uniq -d
+nm -S --defined-only a.o b.o | awk 'NF==4 {print $4, $2}' | sort -u   | awk '{print $1}' | uniq -d          # 크기가 둘 이상인 심볼 이름
 
 # ⑤ 근본 대책 ★
 #   · 빌드 플래그로 구조체 내용을 바꾸지 않기
@@ -334,7 +334,9 @@ if (n + 1 &lt; n) { /* 오버플로 처리 */ }
 //   부호 있는 오버플로는 UB → "일어날 리 없다" → 조건이 거짓 → 삭제
 
 // ③ 무한 루프가 제거됩니다
-while (true) { }             // 부수효과 없는 무한 루프는 UB
+while (true) { }             // 부수효과 없는 무한 루프는 UB (C++23 까지)
+//   C++26(P2809)부터 while(true){} 같은 '자명한' 무한 루프는 UB 가 아닙니다
+//   조건이 변수인 루프(while (x) {})는 여전히 해당
 //   → 컴파일러가 통째로 없애고 다음 코드로 흘러갈 수 있습니다
 
 // ④ 시간 여행 — UB 이후가 아니라 '이전' 코드도 영향받습니다 ★
@@ -378,8 +380,8 @@ printf("시작\n");            // 이 출력이 안 나올 수 있습니다
     <div class="card">
       <h4 class="mini" style="margin-top:0">안전한 대안</h4>
       <pre class="code" data-lang="cpp"><code>// ① 정수 오버플로 — 미리 검사하거나 안전한 함수
-#include &lt;numeric&gt;
-if (a &gt; INT_MAX - b) { /* 넘칠 상황 */ }
+#include &lt;climits&gt;
+if (b &gt; 0 &amp;&amp; a &gt; INT_MAX - b) { /* 넘칠 상황 */ }   // b &lt; 0 이면 INT_MIN 쪽도 따로 검사
 int r;
 if (__builtin_add_overflow(a, b, &amp;r)) { /* 오버플로 */ }   // GCC·Clang
 //   C++26 에는 표준 함수가 들어옵니다
@@ -509,7 +511,7 @@ bool ok(unsigned n) { return n + 1 &lt; n; }   // 랩어라운드가 정의됨 �
 
 // 무한 루프
 int g() { while (true) { } }
-//   부수효과가 없으면 UB → 컴파일러가 제거할 수 있습니다
+//   부수효과가 없으면 UB → 컴파일러가 제거할 수 있습니다 (C++23 까지 · C++26 은 예외)
 //   (실제로 clang 은 함수를 비우기도 합니다)</code></pre>
     </div>
     <div class="card">
@@ -519,7 +521,7 @@ int g() { while (true) { } }
   C++20  · 부호 있는 정수를 2의 보수로 확정
          · std::bit_cast 로 안전한 재해석
          · constinit 로 초기화 순서 문제 완화
-  C++23  · 일부 UB 를 erroneous behavior 로 재분류
+  C++23  · 범위 for 초기화식의 임시 객체 수명 연장 (댕글링 UB 제거)
          · std::start_lifetime_as (버퍼를 객체로 안전하게)
   C++26  · 초기화되지 않은 읽기를 erroneous 로 (진단 가능) ★
          · 계약(contracts) — 사전·사후 조건을 언어로
@@ -546,26 +548,26 @@ erroneous behavior 란
     <b>Debug 는 되고 Release 만 실패</b>하면 컴파일러 버그가 아니라 UB 이고,
     <b><code>-fsanitize=undefined</code></b> 가 대개 그 자리를 짚어 줍니다.</div>
   <div class="diag rv">
-    <svg viewBox="0 0 680 298" role="img" aria-label="미정의 동작은 그냥 버그가 아니라 컴파일러가 그런 일은 일어나지 않는다고 가정해도 되는 상태다. 그래서 정수 오버플로를 검사하는 코드가 통째로 지워지거나 널 검사가 사라지는 일이 생긴다. 증상은 최적화 수준과 컴파일러 버전에 따라 달라져서 디버그에서는 잘 되다가 릴리즈에서만 이상하게 동작하기도 한다. Sanitizer 를 켜면 실행 중에 상당수를 잡아낼 수 있으므로 개발과 CI 에서 늘 켜 두는 편이 좋다.">
+    <svg viewBox="0 0 680 306" role="img" aria-label="미정의 동작은 그냥 버그가 아니라 컴파일러가 그런 일은 일어나지 않는다고 가정해도 되는 상태다. 그래서 정수 오버플로를 검사하는 코드가 통째로 지워지거나 널 검사가 사라지는 일이 생긴다. 증상은 최적화 수준과 컴파일러 버전에 따라 달라져서 디버그에서는 잘 되다가 릴리즈에서만 이상하게 동작하기도 한다. Sanitizer 를 켜면 실행 중에 상당수를 잡아낼 수 있으므로 개발과 CI 에서 늘 켜 두는 편이 좋다.">
       <text x="16" y="18" class="lbl">미정의 동작 — 버그가 아니라 "가정해도 되는 상태"</text>
 
-      <rect class="bx bx-warn" x="16" y="34" width="648" height="76"/>
+      <rect class="bx bx-warn" x="16" y="34" width="648" height="80"/>
       <text x="32" y="54" class="val">왜 그냥 버그보다 위험한가</text>
       <text x="32" y="72" class="ann">컴파일러는 "UB 는 일어나지 않는다" 고 가정하고 최적화합니다</text>
       <text x="32" y="88" class="ann">그래서 오버플로를 검사하는 if 문이 통째로 지워지거나, 널 검사가 사라지기도 합니다</text>
       <text x="32" y="104" class="ann">내가 쓴 방어 코드가 없어지는 것입니다 — 증상이 원인과 아주 멀리서 나타납니다</text>
 
-      <rect class="bx bx-fw" x="16" y="128" width="648" height="76"/>
-      <text x="32" y="148" class="val">자주 밟는 것들</text>
-      <text x="32" y="166" class="ann">배열 범위 밖 접근 · 해제된 메모리 사용 · 초기화 안 한 변수 읽기</text>
-      <text x="32" y="182" class="ann">부호 있는 정수 오버플로 · 널 포인터 역참조 · 잘못된 타입으로 읽기</text>
-      <text x="32" y="198" class="ann">데이터 경쟁도 UB 입니다 — 그래서 동시성 버그가 그렇게 이상하게 나타납니다</text>
+      <rect class="bx bx-fw" x="16" y="132" width="648" height="80"/>
+      <text x="32" y="152" class="val">자주 밟는 것들</text>
+      <text x="32" y="170" class="ann">배열 범위 밖 접근 · 해제된 메모리 사용 · 초기화 안 한 변수 읽기</text>
+      <text x="32" y="186" class="ann">부호 있는 정수 오버플로 · 널 포인터 역참조 · 잘못된 타입으로 읽기</text>
+      <text x="32" y="202" class="ann">데이터 경쟁도 UB 입니다 — 그래서 동시성 버그가 그렇게 이상하게 나타납니다</text>
 
-      <rect class="bx bx-ok" x="16" y="222" width="648" height="34"/>
-      <text x="340" y="243" font-size="11" text-anchor="middle">Sanitizer 를 켜 두세요 — 주소 · 미정의 동작 · 스레드 검사기가 실행 중에 잡아 줍니다</text>
+      <rect class="bx bx-ok" x="16" y="230" width="648" height="34"/>
+      <text x="340" y="251" font-size="11" text-anchor="middle">Sanitizer 를 켜 두세요 — 주소 · 미정의 동작 · 스레드 검사기가 실행 중에 잡아 줍니다</text>
 
-      <text x="16" y="274" class="lbl">디버그에서는 되는데 릴리즈에서만 이상하다면 거의 항상 UB 입니다 — 운으로 넘어가고 있었던 것입니다</text>
-      <text x="16" y="290" class="lbl">개발과 CI 에서 늘 켜 두세요 — 느려지지만 운영에 나가기 전에 잡는 값이 훨씬 큽니다</text>
+      <text x="16" y="282" class="lbl">디버그에서는 되는데 릴리즈에서만 이상하다면 거의 항상 UB 입니다 — 운으로 넘어가고 있었던 것입니다</text>
+      <text x="16" y="298" class="lbl">개발과 CI 에서 늘 켜 두세요 — 느려지지만 운영에 나가기 전에 잡는 값이 훨씬 큽니다</text>
     </svg>
     <div class="cap">C++ 에서 "잘 도는 것 같다" 는 <b>맞다는 증거가 아닙니다</b>.</div>
   </div>
@@ -597,12 +599,12 @@ erroneous behavior 란
 
 // ② 생성 전 접근 — 기반 클래스 생성자에서 가상 함수
 struct Base {
-    Base() { init(); }               // ⚠ 파생 클래스 부분이 아직 없습니다
+    Base() { init(); }               // ⚠ Derived::init 이 아니라 Base::init 이 불립니다
     virtual void init() { }
 };
 struct Derived : Base {
     std::vector&lt;int&gt; v;
-    void init() override { v.push_back(1); }   // ★ v 가 아직 생성 전 → UB
+    void init() override { v.push_back(1); }   // ★ Base() 에선 안 불림 — 불렸다면 v 가 생성 전이라 UB
 };
 //   생성자·소멸자 안에서 가상 함수는 '그 클래스의 버전'이 불립니다
 
@@ -630,7 +632,7 @@ static_assert(std::is_trivially_copyable_v&lt;PacketHeader&gt;);
 static_assert(sizeof(PacketHeader) == 8);
 
 // ❌ 캐스팅 — aliasing 위반 + 정렬 문제 + 객체 수명
-auto* h = reinterpret_cast&lt;const PacketHeader*&gt;(buffer);
+auto* h = reinterpret_cast&lt;const PacketHeader*&gt;(buffer.data());
 
 // ✅ memcpy — 안전하고, 컴파일러가 최적화로 없애 줍니다
 PacketHeader h;
@@ -738,8 +740,8 @@ void f(int* i, float* f);      // 서로 다른 타입 → 겹칠 수 없다고 
 //   bugprone-use-after-move
 //   cppcoreguidelines-owning-memory
 
-// clang 의 수명 분석 (실험적이지만 유용)
-clang++ -Wlifetime -Wdangling-gsl main.cpp
+// clang 의 수명 분석 (-Wlifetime 은 실험 브랜치 전용 — 정식 clang 은 -Wdangling 계열)
+clang++ -Wdangling -Wdangling-gsl main.cpp
 
 // GCC
 g++ -Wdangling-pointer -Wdangling-reference -Wuse-after-free</code></pre>
@@ -902,15 +904,17 @@ std::uintptr_t tagged = addr | 1;      // 정렬 덕에 하위 비트가 비어 
 struct D : B { void f() override; int y; };
 
 sizeof(B);      // 16 = vptr(8) + int(4) + 패딩(4)
-sizeof(D);      // 24 = vptr(8) + x(4) + y(4) + 패딩(8)
+sizeof(D);      // 16 = vptr(8) + x(4) + y(4) — y 가 B 의 꼬리 패딩에 들어갑니다
+                //   (Itanium ABI: x86-64 리눅스·맥 GCC/Clang · MSVC 는 패딩을 재사용하지 않아 24)
 
 // 객체 배치
 //   [vptr][x][패딩]          ← B
-//   [vptr][x][y][패딩]       ← D (같은 vptr 자리, 다른 테이블을 가리킴)
+//   [vptr][x][y]             ← D (같은 vptr 자리, 다른 테이블을 가리킴)
 //
 // vtable (클래스마다 하나, 읽기 전용 섹션에)
-//   B 의 vtable: [&amp;B::f, &amp;B::g, RTTI 정보, ...]
-//   D 의 vtable: [&amp;D::f, &amp;B::g, RTTI 정보, ...]
+//   B 의 vtable: [offset-to-top, RTTI 정보 | &amp;B::f, &amp;B::g]
+//   D 의 vtable: [offset-to-top, RTTI 정보 | &amp;D::f, &amp;B::g]
+//     (Itanium ABI · vptr 은 | 자리, 즉 첫 함수 포인터를 가리킵니다)
 
 // b.f() 가 하는 일
 //   ① 객체에서 vptr 을 읽는다        (메모리 접근 1)
@@ -962,7 +966,7 @@ D d; d.f();                  // 직접 호출 · 인라인 가능
 struct B2 { virtual void f() final; };   // 함수 단위로도
 
 // ② 정적 타입이 확실한 경로
-void use(D&amp; d) { d.f(); }    // B&amp; 가 아니라 D&amp; 로 받으면 직접 호출
+void use(D&amp; d) { d.f(); }    // D 가 final 이므로 D&amp; 로 받으면 직접 호출
 
 // ③ LTO — 전체 프로그램을 보고 파생 클래스가 하나뿐이면 확정 ★
 //    (speculative devirtualization)
@@ -1382,70 +1386,69 @@ g++ -O2 -fno-exceptions -fno-rtti app.cpp -o app_small</code></pre>
     <b>이동 생성자의 <code>noexcept</code></b> 는 성능에 직결되니 반드시 붙이고,
     <b>언어 경계에서는 예외를 통과시키지 마세요</b>.</div>
   <div class="diag rv">
-    <svg viewBox="0 0 680 254" role="img" aria-label="예외의 제로코스트 구현을 보여 주는 그림. 예외를 던지지 않는 정상 경로에는 검사 코드가 전혀 들어가지 않고, 대신 컴파일러가 각 주소에서 무엇을 정리해야 하는지를 별도의 표로 만들어 바이너리에 넣어 둔다. 실제로 예외가 던져지면 그 표를 뒤져 프레임을 하나씩 되감으므로 던지는 순간은 매우 느리다. 그래서 예외는 드물게 일어나는 실패에만 써야 한다.">
+    <svg viewBox="0 0 680 266" role="img" aria-label="예외의 제로코스트 구현을 보여 주는 그림. 예외를 던지지 않는 정상 경로에는 검사 코드가 전혀 들어가지 않고, 대신 컴파일러가 각 주소에서 무엇을 정리해야 하는지를 별도의 표로 만들어 바이너리에 넣어 둔다. 실제로 예외가 던져지면 그 표를 뒤져 프레임을 하나씩 되감으므로 던지는 순간은 매우 느리다. 그래서 예외는 드물게 일어나는 실패에만 써야 한다.">
       <text x="16" y="18" class="lbl">예외는 '던지지 않으면 공짜, 던지면 매우 비싸다'로 구현됩니다</text>
 
       <text x="16" y="42" class="ttl ok-t">정상 경로 — 명령이 하나도 추가되지 않습니다</text>
-      <rect class="bx bx-ok" x="16" y="52" width="420" height="40"/>
+      <rect class="bx bx-ok" x="16" y="52" width="420" height="44"/>
       <text x="32" y="72" class="ann ok-t">try 블록에 진입하는 코드도, 검사하는 코드도 없습니다</text>
       <text x="32" y="86" class="ann">C 로 짠 것과 같은 기계어가 나옵니다 — 에러 코드를 매번 확인하는 쪽보다 오히려 빠릅니다</text>
-      <rect class="bx" x="452" y="52" width="212" height="40"/>
+      <rect class="bx" x="452" y="52" width="212" height="44"/>
       <text x="468" y="72" class="ann">대신 바이너리에 표가 붙습니다</text>
       <text x="468" y="86" class="ann">.eh_frame · unwind table</text>
 
-      <text x="16" y="118" class="ttl rs-t">던지는 순간 — 표를 뒤지며 되감습니다</text>
-      <rect class="bx bx-fw" x="16" y="128" width="140" height="44"/>
-      <text x="86" y="148" class="ann rs-t" text-anchor="middle">throw</text>
-      <text x="86" y="164" class="ann" text-anchor="middle">예외 객체를 힙에</text>
-      <path class="fl ar ar-rs" style="stroke:#f87171" d="M160 150 L196 150"/>
-      <rect class="bx bx-warn" x="200" y="128" width="160" height="44"/>
-      <text x="280" y="148" class="ann rs-t" text-anchor="middle">표에서 현재 주소 검색</text>
-      <text x="280" y="164" class="ann" text-anchor="middle">정리할 객체 목록 확인</text>
-      <path class="fl ar ar-rs" style="stroke:#f87171" d="M364 150 L400 150"/>
-      <rect class="bx bx-warn" x="404" y="128" width="160" height="44"/>
-      <text x="484" y="148" class="ann rs-t" text-anchor="middle">소멸자 호출 · 한 칸 위로</text>
-      <text x="484" y="164" class="ann" text-anchor="middle">catch 를 만날 때까지 반복</text>
-      <text x="580" y="152" class="ann rs-t">수 마이크로초</text>
+      <text x="16" y="122" class="ttl rs-t">던지는 순간 — 표를 뒤지며 되감습니다</text>
+      <rect class="bx bx-fw" x="16" y="132" width="140" height="44"/>
+      <text x="86" y="152" class="ann rs-t" text-anchor="middle">throw</text>
+      <text x="86" y="168" class="ann" text-anchor="middle">예외 객체를 힙에</text>
+      <path class="fl ar ar-rs" style="stroke:#f87171" d="M160 154 L196 154"/>
+      <rect class="bx bx-warn" x="200" y="132" width="160" height="44"/>
+      <text x="280" y="152" class="ann rs-t" text-anchor="middle">표에서 현재 주소 검색</text>
+      <text x="280" y="168" class="ann" text-anchor="middle">정리할 객체 목록 확인</text>
+      <path class="fl ar ar-rs" style="stroke:#f87171" d="M364 154 L400 154"/>
+      <rect class="bx bx-warn" x="404" y="132" width="160" height="44"/>
+      <text x="484" y="152" class="ann rs-t" text-anchor="middle">소멸자 호출 · 한 칸 위로</text>
+      <text x="484" y="168" class="ann" text-anchor="middle">catch 를 만날 때까지 반복</text>
+      <text x="580" y="156" class="ann rs-t">수 마이크로초</text>
 
-      <rect class="bx" x="16" y="188" width="648" height="58"/>
-      <text x="32" y="210" class="val">그래서 판단이 갈립니다 — <tspan class="ok-t">드문 실패는 예외</tspan>, <tspan class="am-t">자주 일어나는 실패는 반환값</tspan></text>
-      <text x="32" y="230" class="ann">파일이 없는 것은 예외로, 캐시에 없는 것은 optional 로. 루프 안에서 초당 수천 번 던지면 그 자체가 병목이 됩니다</text>
-      <text x="32" y="246" class="ann">임베디드처럼 표를 넣을 공간이 없으면 -fno-exceptions 로 끕니다 — 이때는 표준 라이브러리 일부도 함께 못 씁니다</text>
+      <rect class="bx" x="16" y="192" width="648" height="66"/>
+      <text x="32" y="214" class="val">그래서 판단이 갈립니다 — <tspan class="ok-t">드문 실패는 예외</tspan>, <tspan class="am-t">자주 일어나는 실패는 반환값</tspan></text>
+      <text x="32" y="234" class="ann">파일이 없는 것은 예외로, 캐시에 없는 것은 optional 로. 루프 안에서 초당 수천 번 던지면 그 자체가 병목이 됩니다</text>
+      <text x="32" y="250" class="ann">임베디드처럼 표를 넣을 공간이 없으면 -fno-exceptions 로 끕니다 — 이때는 표준 라이브러리 일부도 함께 못 씁니다</text>
     </svg>
     <div class="cap">"예외는 느리다"는 반쪽만 맞습니다 — <b>던지지 않는 동안은 비용이 0</b>입니다.</div>
   </div>
   <div class="diag rv">
-    <svg viewBox="0 0 680 254" role="img" aria-label="예외의 제로코스트 구현을 보여 주는 그림. 예외를 던지지 않는 정상 경로에는 검사 코드가 전혀 들어가지 않고, 대신 컴파일러가 각 주소에서 무엇을 정리해야 하는지를 별도의 표로 만들어 바이너리에 넣어 둔다. 실제로 예외가 던져지면 그 표를 뒤져 프레임을 하나씩 되감으므로 던지는 순간은 매우 느리다. 그래서 예외는 드물게 일어나는 실패에만 써야 한다.">
-      <text x="16" y="18" class="lbl">예외는 '던지지 않으면 공짜, 던지면 매우 비싸다'로 구현됩니다</text>
-
-      <text x="16" y="42" class="ttl ok-t">정상 경로 — 명령이 하나도 추가되지 않습니다</text>
-      <rect class="bx bx-ok" x="16" y="52" width="420" height="40"/>
-      <text x="32" y="72" class="ann ok-t">try 블록에 진입하는 코드도, 검사하는 코드도 없습니다</text>
-      <text x="32" y="86" class="ann">C 로 짠 것과 같은 기계어가 나옵니다 — 에러 코드를 매번 확인하는 쪽보다 오히려 빠릅니다</text>
-      <rect class="bx" x="452" y="52" width="212" height="40"/>
-      <text x="468" y="72" class="ann">대신 바이너리에 표가 붙습니다</text>
-      <text x="468" y="86" class="ann">.eh_frame · unwind table</text>
-
-      <text x="16" y="118" class="ttl rs-t">던지는 순간 — 표를 뒤지며 되감습니다</text>
-      <rect class="bx bx-fw" x="16" y="128" width="140" height="44"/>
-      <text x="86" y="148" class="ann rs-t" text-anchor="middle">throw</text>
-      <text x="86" y="164" class="ann" text-anchor="middle">예외 객체를 힙에</text>
-      <path class="fl ar ar-rs" style="stroke:#f87171" d="M160 150 L196 150"/>
-      <rect class="bx bx-warn" x="200" y="128" width="160" height="44"/>
-      <text x="280" y="148" class="ann rs-t" text-anchor="middle">표에서 현재 주소 검색</text>
-      <text x="280" y="164" class="ann" text-anchor="middle">정리할 객체 목록 확인</text>
-      <path class="fl ar ar-rs" style="stroke:#f87171" d="M364 150 L400 150"/>
-      <rect class="bx bx-warn" x="404" y="128" width="160" height="44"/>
-      <text x="484" y="148" class="ann rs-t" text-anchor="middle">소멸자 호출 · 한 칸 위로</text>
-      <text x="484" y="164" class="ann" text-anchor="middle">catch 를 만날 때까지 반복</text>
-      <text x="580" y="152" class="ann rs-t">수 마이크로초</text>
-
-      <rect class="bx" x="16" y="188" width="648" height="58"/>
-      <text x="32" y="210" class="val">그래서 판단이 갈립니다 — <tspan class="ok-t">드문 실패는 예외</tspan>, <tspan class="am-t">자주 일어나는 실패는 반환값</tspan></text>
-      <text x="32" y="230" class="ann">파일이 없는 것은 예외로, 캐시에 없는 것은 optional 로. 루프 안에서 초당 수천 번 던지면 그 자체가 병목이 됩니다</text>
-      <text x="32" y="246" class="ann">임베디드처럼 표를 넣을 공간이 없으면 -fno-exceptions 로 끕니다 — 이때는 표준 라이브러리 일부도 함께 못 씁니다</text>
+    <svg viewBox="0 0 680 230" role="img" aria-label="예외가 던져졌을 때 소멸자가 불리는 순서를 시간 막대로 보여 주는 그림. a, b, c 순서로 함수에 들어가며 Trace 객체가 하나씩 생기고, c 에서 예외를 던지면 c, b, a 의 역순으로 소멸자가 불린 뒤 main 의 catch 가 예외를 잡는다. 막대의 시작이 생성, 끝이 소멸이다.">
+      <text x="16" y="18" class="lbl">예외 하나가 지나가는 동안 — 막대의 시작이 생성, 끝이 소멸</text>
+      <path class="gr" d="M96 32 V176"/>
+      <path class="gr" d="M166 32 V176"/>
+      <path class="gr" d="M236 32 V176"/>
+      <path class="gr" d="M306 32 V176"/>
+      <path class="gr" d="M396 32 V176"/>
+      <path class="gr" d="M466 32 V176"/>
+      <path class="gr" d="M536 32 V176"/>
+      <path class="gr" d="M606 32 V176"/>
+      <text x="24" y="56" class="val">main</text>
+      <rect class="bar-mut" x="96" y="40" width="510" height="24"/>
+      <text x="24" y="90" class="val">a()</text>
+      <rect class="bar" x="166" y="74" width="370" height="24"/>
+      <text x="24" y="124" class="val">b()</text>
+      <rect class="bar" x="236" y="108" width="230" height="24"/>
+      <text x="24" y="158" class="val">c()</text>
+      <rect class="bar" x="306" y="142" width="90" height="24"/>
+      <text x="396" y="34" class="ann rs-t" text-anchor="middle">throw</text>
+      <path class="s2-l" d="M396 38 V176"/>
+      <text x="166" y="192" class="tk" text-anchor="middle">+ a</text>
+      <text x="236" y="192" class="tk" text-anchor="middle">+ b</text>
+      <text x="306" y="192" class="tk" text-anchor="middle">+ c</text>
+      <text x="396" y="192" class="tk rs-t" text-anchor="middle">- c</text>
+      <text x="466" y="192" class="tk rs-t" text-anchor="middle">- b</text>
+      <text x="536" y="192" class="tk rs-t" text-anchor="middle">- a</text>
+      <text x="606" y="192" class="tk ok-t" text-anchor="middle">잡음</text>
+      <text x="16" y="218" class="ann">아래 줄이 Trace 예제의 실제 출력 순서입니다. 되감기가 끝난 뒤에 catch 가 실행됩니다</text>
     </svg>
-    <div class="cap">"예외는 느리다"는 반쪽만 맞습니다 — <b>던지지 않는 동안은 비용이 0</b>입니다.</div>
+    <div class="cap">막대가 <b>거꾸로 접히는 모양</b>이 스택 되감기입니다. 가장 나중에 만든 것이 가장 먼저 정리됩니다.</div>
   </div>
 </section>
 
@@ -2151,7 +2154,7 @@ target_precompile_headers(app PRIVATE
 #include &lt;iostream&gt;      // 3만 줄 · 전역 객체 초기화까지
 #include &lt;cstdio&gt;        // 훨씬 가볍습니다
 #include &lt;regex&gt;         // 매우 무겁습니다 (성능도 나쁩니다)
-#include &lt;format&gt;        // &lt;iostream&gt; 보다 가볍고 빠릅니다 ★
+#include &lt;format&gt;        // 실행은 iostream 보다 빠르지만 헤더 자체는 무거운 편입니다
 
 // ⑤ include-what-you-use
 include-what-you-use -p build src/core.cpp
@@ -2227,7 +2230,7 @@ ls -lh build/app</code></pre>
       <pre class="code" data-lang="cpp"><code>// ❌ 재귀 템플릿 — 인스턴스가 N개 생깁니다
 template&lt;int N&gt; struct Sum { static constexpr int v = N + Sum&lt;N-1&gt;::v; };
 template&lt;&gt; struct Sum&lt;0&gt; { static constexpr int v = 0; };
-Sum&lt;1000&gt;::v;                    // 1001개의 인스턴스 ★
+Sum&lt;1000&gt;::v;                    // 1001개의 인스턴스 ★ (GCC 기본 깊이 900 을 넘어 에러)
 
 // ✅ constexpr 함수 — 인스턴스가 하나
 constexpr int sum(int n) { int s = 0; for (int i = 1; i &lt;= n; ++i) s += i; return s; }
@@ -2318,39 +2321,35 @@ clang++ -Xclang -ast-print -fsyntax-only main.cpp | head -50</code></pre>
     <div class="cap">C++ 빌드가 느린 진짜 이유는 대개 <b>헤더가 헤더를 끌고 오는 구조</b>에 있습니다.</div>
   </div>
   <div class="diag rv">
-    <svg viewBox="0 0 680 258" role="img" aria-label="템플릿이 컴파일 시간을 늘리는 이유를 보여 주는 그림. 헤더에 있는 템플릿은 그것을 포함한 번역 단위마다 따로 인스턴스화되어 같은 코드가 여러 번 만들어지고, 링커가 마지막에 중복을 하나만 남기고 버린다. 만들었다 버리는 그 시간이 곧 빌드 시간이며, 명시적 인스턴스화와 인터페이스 분리로 줄일 수 있다.">
-      <text x="16" y="18" class="lbl">같은 코드를 여러 번 만들었다가, 링커가 하나만 남기고 버립니다</text>
-
-      <rect class="bx bx-hi" x="248" y="34" width="184" height="34"/>
-      <text x="340" y="55" class="ann am-t" text-anchor="middle">헤더의 template&lt;T&gt; f()</text>
-
-      <path class="ln" d="M340 72 L340 82"/>
-      <path class="ln" d="M100 82 L580 82"/>
-      <path class="ln" d="M100 82 L100 94"/>
-      <path class="ln" d="M340 82 L340 94"/>
-      <path class="ln" d="M580 82 L580 94"/>
-
-      <rect class="bx" x="16" y="94" width="168" height="52"/>
-      <text x="100" y="114" class="ann" text-anchor="middle">a.cpp</text>
-      <text x="100" y="132" class="ann rs-t" text-anchor="middle">f&lt;int&gt; 를 통째로 생성</text>
-      <rect class="bx" x="256" y="94" width="168" height="52"/>
-      <text x="340" y="114" class="ann" text-anchor="middle">b.cpp</text>
-      <text x="340" y="132" class="ann rs-t" text-anchor="middle">f&lt;int&gt; 를 또 생성</text>
-      <rect class="bx" x="496" y="94" width="168" height="52"/>
-      <text x="580" y="114" class="ann" text-anchor="middle">c.cpp</text>
-      <text x="580" y="132" class="ann rs-t" text-anchor="middle">f&lt;int&gt; 를 또 생성</text>
-
-      <path class="fl ar" d="M100 150 C 100 166 300 166 330 168"/>
-      <path class="fl ar" d="M340 150 L340 168"/>
-      <path class="fl ar" d="M580 150 C 580 166 380 166 350 168"/>
-
-      <rect class="bx bx-warn" x="200" y="172" width="280" height="34"/>
-      <text x="340" y="193" class="ann rs-t" text-anchor="middle">링커가 중복을 버립니다 — 만든 시간은 그대로 손해</text>
-
-      <text x="32" y="228" class="val ok-t">줄이는 순서 — 위에서부터 효과가 큽니다</text>
-      <text x="32" y="246" class="ann"><tspan class="ok-t">① 헤더에서 무거운 헤더 빼기</tspan>(전방 선언·pimpl) · <tspan class="am-t">② 자주 쓰는 타입은 extern template 으로 한 곳에서만</tspan> · ③ ccache · ④ 유니티 빌드</text>
+    <svg viewBox="0 0 680 250" role="img" aria-label="명시적 인스턴스화 전후에 Matrix&lt;double&gt; 코드를 어느 파일이 만드는지 표로 비교한 그림. 그냥 쓰면 a.cpp, b.cpp, c.cpp 가 모두 만들고 링커가 하나만 남긴다. 헤더에 extern template 을 적으면 세 파일은 건너뛰고 matrix.cpp 한 곳에서만 만든다.">
+      <text x="16" y="18" class="lbl">Matrix&lt;double&gt; 코드를 누가 만드나 — extern template 전과 후</text>
+      <text x="286" y="46" class="ttl rs-t" text-anchor="middle">그냥 쓸 때</text>
+      <text x="536" y="46" class="ttl ok-t" text-anchor="middle">extern template 을 적었을 때</text>
+      <text x="24" y="76" class="val">a.cpp</text>
+      <rect class="cel d-n2" x="164" y="56" width="244" height="32"/>
+      <text x="286" y="76" class="val" text-anchor="middle">만든다 → 이것만 남음</text>
+      <rect class="cel d-0" x="414" y="56" width="244" height="32"/>
+      <text x="536" y="76" class="ann" text-anchor="middle">건너뛴다</text>
+      <text x="24" y="110" class="val">b.cpp</text>
+      <rect class="cel d-n2" x="164" y="90" width="244" height="32"/>
+      <text x="286" y="110" class="val" text-anchor="middle">만든다 → 링커가 버림</text>
+      <rect class="cel d-0" x="414" y="90" width="244" height="32"/>
+      <text x="536" y="110" class="ann" text-anchor="middle">건너뛴다</text>
+      <text x="24" y="144" class="val">c.cpp</text>
+      <rect class="cel d-n2" x="164" y="124" width="244" height="32"/>
+      <text x="286" y="144" class="val" text-anchor="middle">만든다 → 링커가 버림</text>
+      <rect class="cel d-0" x="414" y="124" width="244" height="32"/>
+      <text x="536" y="144" class="ann" text-anchor="middle">건너뛴다</text>
+      <text x="24" y="178" class="val">matrix.cpp</text>
+      <rect class="cel d-0" x="164" y="158" width="244" height="32"/>
+      <text x="286" y="178" class="ann" text-anchor="middle">파일 없음</text>
+      <rect class="cel d-p2" x="414" y="158" width="244" height="32"/>
+      <text x="536" y="178" class="val" text-anchor="middle">여기서 한 번만 만든다</text>
+      <text x="286" y="212" class="val rs-t" text-anchor="middle">3번 만들고 2번 버림</text>
+      <text x="536" y="212" class="val ok-t" text-anchor="middle">1번 만들고 그대로 사용</text>
+      <text x="16" y="238" class="ann">헤더: extern template class Matrix&lt;double&gt;;   matrix.cpp: template class Matrix&lt;double&gt;;</text>
     </svg>
-    <div class="cap">C++ 빌드가 느린 진짜 이유는 대개 <b>헤더가 헤더를 끌고 오는 구조</b>에 있습니다.</div>
+    <div class="cap"><b>만들었다 버리는 일</b>이 빌드 시간입니다. 같은 템플릿을 쓰는 파일이 많을수록 차이가 커집니다.</div>
   </div>
 </section>
 
@@ -2468,7 +2467,7 @@ public:
       <pre class="code" data-lang="cpp"><code>// 같은 크기 객체를 아주 많이 만들고 버릴 때 (게임 엔티티·패킷)
 template&lt;std::size_t Size, std::size_t Align&gt;
 class FixedPool {
-    union Slot { std::byte data[Size]; Slot* next; };
+    union alignas(Align) alignas(void*) Slot { std::byte data[Size]; Slot* next; };   // ★ Align 반영
     static_assert(Size &gt;= sizeof(Slot*));
 
     std::vector&lt;std::unique_ptr&lt;Slot[]&gt;&gt; blocks_;
@@ -2519,10 +2518,10 @@ public:
       <pre class="code" data-lang="cpp"><code>// ⚠ 아레나에서 소멸자가 있는 객체를 쓸 때
 std::pmr::vector&lt;std::pmr::string&gt; v{&amp;arena};
 v.push_back("긴 문자열...");
-arena.release();                 // ★ string 의 소멸자가 안 불립니다
-//   → monotonic_buffer_resource 는 이것을 허용합니다
-//     (trivially destructible 이 아니면 주의)
-//   → 안전하게 하려면 v 를 먼저 파괴하세요</code></pre>
+arena.release();                 // ★ 메모리만 회수 — string 의 소멸자는 안 불립니다
+//   → 그런데 v 는 아직 살아 있어, 이후 v 를 쓰거나 v 의 소멸자가 돌면 UB
+//     (소멸자 없이 버려도 되는 것은 trivially destructible 타입뿐)
+//   → 안전하게 하려면 v 를 먼저 파괴한 뒤 release 하세요</code></pre>
     </div>
     <div class="card">
       <h4 class="mini" style="margin-top:0">측정으로 정당화하기</h4>
@@ -2584,9 +2583,9 @@ struct MyAlloc {
 // 상태가 있는 할당자의 함정
 //   · 두 컨테이너가 다른 할당자를 가지면 swap · 이동이 복잡해집니다
 //   · propagate_on_container_* 특성으로 동작을 정합니다
-using POCCA = std::true_type;   // copy assignment 시 전파
-using POCMA = std::true_type;   // move assignment 시 전파
-using POCS  = std::true_type;   // swap 시 전파
+using propagate_on_container_copy_assignment = std::true_type;   // POCCA
+using propagate_on_container_move_assignment = std::true_type;   // POCMA
+using propagate_on_container_swap            = std::true_type;   // POCS
 //   ★ 이것이 PMR 이 나온 이유입니다 — 타입이 아니라 값으로 다룹니다</code></pre>
     </div>
     <div class="card">
@@ -2612,7 +2611,11 @@ target_link_libraries(app PRIVATE mimalloc)
 
 // 계측만 하려면 (⚡ e03)
 static std::atomic&lt;std::size_t&gt; g_allocs{0};
-void* operator new(std::size_t n) { ++g_allocs; return std::malloc(n); }</code></pre>
+void* operator new(std::size_t n) {
+    ++g_allocs;
+    if (void* p = std::malloc(n ? n : 1)) return p;
+    throw std::bad_alloc{};      // nullptr 를 돌려주면 안 됩니다
+}</code></pre>
       <div class="note warn" style="margin-bottom:0">
         <b>확장 모듈에서 전역 <code>operator new</code> 를 교체하지 마세요</b> —
         같은 프로세스의 <b>다른 모듈과 호스트 런타임</b>까지 영향을 받습니다.
@@ -3266,7 +3269,7 @@ pybind11 로 `aggregate()` 만 C++ 로. 인터페이스는 numpy 배열 in/out.
 |---------|-------:|------:|------:|
 | 10,000  | 4.2s   | 0.31s | 13.5× |
 | 100,000 | 41s    | 2.8s  | 14.6× |
-전체 배치: 6분 → 1.4분
+전체 배치: 6분 → 약 2.2분 (집계 68% 만 14배 · 나머지 32% 는 그대로)
 
 ### 비용
 - 개발 2주 · CI 에 wheel 빌드 추가(3 OS × 5 버전 → abi3 로 6개)

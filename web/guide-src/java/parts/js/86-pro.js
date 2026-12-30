@@ -1,0 +1,62 @@
+/* 전문가 팁 — 섹션 끝 '이런 방법도 있습니다' 상자 (shared/js/09-book.js 가 그린다)
+   { 섹션id: { t:제목, d:설명(HTML), c:코드(선택), l:언어 } } */
+window.LX_PRO = {
+  /* 설치 */
+  "st03": { t:"실행기에만 옵션 주기", d:"<code>JAVA_TOOL_OPTIONS</code> 는 javac·jcmd 를 포함한 모든 JVM 에 적용됩니다. <code>java</code> 명령에만 옵션을 주려면 JDK 9부터 있는 <code>JDK_JAVA_OPTIONS</code> 가 부작용이 적습니다.", c:"export JDK_JAVA_OPTIONS=\"-Xmx512m -Dfile.encoding=UTF-8\"\njava -version   # 적용된 옵션이 첫 줄에 나온다", l:"bash" },
+  "st05": { t:"JDK 를 Gradle 이 내려받게", d:"툴체인에 적은 버전이 PC 에 없으면 빌드가 멈춥니다. foojay 리졸버를 <code>settings.gradle.kts</code> 에 넣으면 필요한 JDK 를 Gradle 이 직접 내려받습니다.", c:"plugins {\n    id(\"org.gradle.toolchains.foojay-resolver-convention\") version \"1.0.0\"\n}", l:"kotlin" },
+  "st06": { t:"작업 하나만 다시 돌리기", d:"<code>--rerun-tasks</code> 는 의존하는 작업까지 전부 다시 실행합니다. Gradle 7.6 부터는 작업 이름 뒤에 <code>--rerun</code> 을 붙여 그 작업만 다시 돌릴 수 있습니다.", c:"./gradlew test --rerun", l:"bash" },
+  "st11": { t:"긴 실행 옵션은 파일로", d:"JDK 9부터 <code>java</code> 에 <code>@파일</code> 을 넘기면 그 안의 옵션을 읽습니다. 윈도우의 명령 길이 제한을 피하고, 실행 옵션을 Git 으로 관리할 수 있습니다.", c:"# app.args 내용\n-Xmx1g\n-Duser.timezone=Asia/Seoul\n\n# 실행\njava @app.args -jar app.jar", l:"bash" },
+  /* 자바 기초 */
+  "j01": { t:"JDK 에 든 정적 웹 서버", d:"JDK 18부터 <code>jwebserver</code> 가 들어 있습니다. 화면 시안이나 빌드된 HTML 을 확인할 때 다른 도구 없이 폴더를 바로 띄웁니다. <code>-d</code> 에는 절대 경로를 적습니다.", c:"jwebserver -p 8000 -d C:\\work\\site", l:"bash" },
+  "j03": { t:"대소문자 변환엔 Locale.ROOT", d:"<code>toLowerCase()</code> 는 실행 환경의 언어를 따릅니다. 터키어 환경에서는 <code>\"TITLE\"</code> 의 I 가 점 없는 문자로 바뀌어 키 비교가 틀어집니다. 식별자·헤더 이름을 비교할 때는 언어를 고정합니다.", c:"String key = header.toLowerCase(Locale.ROOT);", l:"java" },
+  "j04": { t:"범위 자르기는 Math.clamp", d:"<code>Math.max(min, Math.min(v, max))</code> 는 순서를 바꿔 쓰는 실수가 잦습니다. JDK 21부터는 <code>Math.clamp</code> 한 번으로 끝나고, min 이 max 보다 크면 예외로 알려 줍니다.", c:"int size = Math.clamp(requested, 1, 100);", l:"java" },
+  "j08": { t:"HashMap 의 숫자는 개수가 아닙니다", d:"<code>new HashMap&lt;&gt;(100)</code> 은 128칸짜리 표를 만들고, 그 75%인 96개를 넘으면 표를 다시 늘립니다. 100개를 담으려던 의도와 어긋납니다. JDK 19부터는 담을 <b>개수</b>를 그대로 받는 팩터리 메서드가 있습니다.", c:"Map<String, User> byId = HashMap.newHashMap(100);", l:"java" },
+  "j11": { t:"순서를 지키는 toMap", d:"<code>toMap</code> 의 기본 결과는 <code>HashMap</code> 이라 정렬해 둔 순서가 사라집니다. 네 번째 인자로 지도 종류를 넘기면 순서가 남고, 키가 겹칠 때 예외도 나지 않습니다.", c:"users.stream().collect(Collectors.toMap(\n    User::id, User::name,\n    (a, b) -> a, LinkedHashMap::new));", l:"java" },
+  "j12": { t:"없으면 다음 곳에서 찾기", d:"캐시에 없으면 DB 를 보는 식의 단계적 조회는 <code>or</code> (JDK 9)로 잇습니다. <code>orElse</code> 와 달리 결과가 다시 <code>Optional</code> 이고, 앞에서 찾으면 뒤는 실행되지 않습니다.", c:"return cache.find(id)\n    .or(() -> repository.findById(id))\n    .orElseThrow();", l:"java" },
+  "j13": { t:"묻힌 예외 꺼내 보기", d:"<code>try-with-resources</code> 에서 본문과 <code>close()</code> 가 둘 다 실패하면 닫을 때 난 예외는 본문 예외 안에 따로 보관됩니다. 직접 예외를 다룰 때 이것까지 봐야 원인을 놓치지 않습니다.", c:"for (Throwable s : e.getSuppressed()) {\n    log.warn(\"닫는 중 실패\", s);\n}", l:"java" },
+  "j14": { t:"시계를 주입하면 테스트가 쉬워집니다", d:"<code>Instant.now()</code> 를 직접 부르면 만료·마감 로직을 테스트하기 어렵습니다. JDK 17의 <code>InstantSource</code> 를 생성자로 받으면 테스트에서 시각을 고정할 수 있습니다.", c:"InstantSource clock = InstantSource.fixed(\n    Instant.parse(\"2026-01-01T00:00:00Z\"));\nInstant now = clock.instant();", l:"java" },
+  "j15": { t:"반쯤 써진 파일을 남기지 않기", d:"쓰는 도중에 프로그램이 죽으면 설정 파일이 잘린 채 남습니다. 같은 폴더의 임시 파일에 다 쓴 뒤 <code>ATOMIC_MOVE</code> 로 바꾸면 읽는 쪽은 옛 파일이나 새 파일 가운데 하나만 봅니다.", c:"Path tmp = Files.createTempFile(target.getParent(), \"cfg\", \".tmp\");\nFiles.writeString(tmp, json);\nFiles.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);", l:"java" },
+  "sq08": { t:"누적합은 표준 메서드 하나로", d:"구간 합 문제의 누적합 배열은 직접 돌리지 않아도 됩니다. <code>Arrays.parallelPrefix</code> (JDK 8)가 배열을 제자리에서 누적값으로 바꾸고, 큰 배열에서는 나눠서 계산합니다.", c:"long[] sum = {3, 1, 4, 1, 5};\nArrays.parallelPrefix(sum, Long::sum);\n// [3, 4, 8, 9, 14]", l:"java" },
+  /* 심화 */
+  "a02": { t:"같은 문자열이 많은 힙 줄이기", d:"JSON 이나 DB 결과를 많이 들고 있으면 내용이 같은 문자열이 힙을 차지합니다. <code>-XX:+UseStringDeduplication</code> 은 GC 가 속 배열을 공유시키는 옵션으로, 기본은 꺼져 있습니다. Serial·Parallel·ZGC 는 JDK 18부터 지원합니다.", c:"java -XX:+UseStringDeduplication -Xlog:stringdedup*=debug -jar app.jar", l:"bash" },
+  "a07": { t:"늦으면 예외 대신 기본값", d:"<code>orTimeout</code> 은 시간이 지나면 예외로 끝납니다. 추천 목록처럼 없어도 되는 값이라면 <code>completeOnTimeout</code> (JDK 9)으로 기본값을 넣고 화면을 계속 그립니다.", c:"CompletableFuture<List<Item>> rec =\n    CompletableFuture.supplyAsync(this::recommend)\n        .completeOnTimeout(List.of(), 300, TimeUnit.MILLISECONDS);", l:"java" },
+  "a12": { t:"NPE 속 변수 이름 되살리기", d:"NPE 메시지에 변수 이름 대신 <code>&lt;local4&gt;</code> 가 보이면 디버그 정보 없이 컴파일된 클래스입니다. <code>javac -g</code> 로 컴파일하면 실제 지역 변수 이름이 나옵니다.", c:"javac -g OrderService.java", l:"bash" },
+  "a13": { t:"컨테이너 한도를 어떻게 읽었나", d:"메모리나 CPU 가 예상과 다르게 잡히면 추측하지 말고 JVM 이 cgroup 에서 읽은 값을 출력해 봅니다. 앱을 바꾸지 않고 같은 이미지에서 바로 확인할 수 있습니다.", c:"java -Xlog:os+container=trace -version", l:"bash" },
+  /* 스프링 부트 */
+  "b01": { t:"기동 시간을 단계별로 보기", d:"어느 빈이 기동을 늦추는지는 <code>BufferingApplicationStartup</code> 으로 기록합니다. Actuator 의 <code>startup</code> 엔드포인트를 노출하면 단계별 소요 시간을 JSON 으로 볼 수 있습니다.", c:"var app = new SpringApplication(App.class);\napp.setApplicationStartup(new BufferingApplicationStartup(2048));\napp.run(args);", l:"java" },
+  "b02": { t:"compose 파일을 부트가 띄우게", d:"Boot 3.1부터 이 의존성을 넣으면 앱을 켤 때 <code>compose.yaml</code> 의 DB·Redis 를 함께 띄우고 접속 정보까지 자동으로 잇습니다. 개발용이라 실행 jar 에는 들어가지 않습니다.", c:"developmentOnly(\"org.springframework.boot:spring-boot-docker-compose\")", l:"kotlin" },
+  "b03": { t:"없을 수도 있는 빈 받기", d:"<code>@Autowired(required=false)</code> 로 null 을 받는 대신 <code>ObjectProvider</code> 를 주입합니다. 빈이 없을 때의 대안, 여러 개일 때의 순서, 필요할 때만 꺼내기를 한 타입으로 처리합니다.", c:"Notifier(ObjectProvider<SmsClient> sms) {\n    this.sms = sms.getIfAvailable(NoopSmsClient::new);\n}", l:"java" },
+  "b04": { t:"자동 설정만 떼어 테스트", d:"조건부 설정이 언제 켜지는지는 앱 전체를 띄우지 않고 <code>ApplicationContextRunner</code> 로 확인합니다. 속성을 바꿔 가며 여러 경우를 빠르게 검사할 수 있습니다.", c:"new ApplicationContextRunner()\n    .withUserConfiguration(CacheConfig.class)\n    .withPropertyValues(\"app.cache.enabled=false\")\n    .run(ctx -> assertThat(ctx).doesNotHaveBean(CacheManager.class));", l:"java" },
+  "b14": { t:"AssertJ 로 쓰는 MockMvc", d:"Spring 6.2(Boot 3.4)부터 <code>MockMvcTester</code> 가 있습니다. <code>andExpect</code> 사슬과 검사 예외 선언 없이 AssertJ 문장으로 응답을 검증합니다.", c:"assertThat(mvc.get().uri(\"/orders/{id}\", 1))\n    .hasStatusOk()\n    .bodyJson().extractingPath(\"$.status\").isEqualTo(\"PAID\");", l:"java" },
+  /* WebFlux */
+  "f12": { t:"운영에서도 켤 수 있는 추적", d:"<code>Hooks.onOperatorDebug()</code> 는 연산자마다 스택을 모아 무겁습니다. <code>reactor-tools</code> 의 에이전트는 클래스를 읽을 때 위치 정보를 넣어 두므로 실행 중 비용이 거의 없습니다.", c:"public static void main(String[] args) {\n    ReactorDebugAgent.init();\n    SpringApplication.run(App.class, args);\n}", l:"java" },
+  /* 데이터 */
+  "d05": { t:"FK 하나 넣자고 조회하지 않기", d:"연관 엔티티의 id 만 알면 되는 저장에서 <code>findById</code> 는 SELECT 를 한 번 더 냅니다. <code>getReferenceById</code> 는 프록시만 만들어 INSERT 에 FK 로 씁니다. 없는 id 라면 저장할 때 FK 오류로 드러납니다.", c:"Order order = new Order(memberRepository.getReferenceById(memberId));\norderRepository.save(order);", l:"java" },
+  "d11": { t:"끝까지 훑는 조회는 Window 로", d:"Spring Data 3.1부터 <code>ScrollPosition</code> 을 받는 메서드로 키셋 방식 조회를 할 수 있습니다. <code>WindowIterator</code> 가 다음 위치를 대신 기억해 줍니다. 정렬 컬럼에는 null 이 없어야 합니다.", c:"var it = WindowIterator.of(\n        pos -> repo.findFirst100ByStatusOrderByIdAsc(\"PAID\", pos))\n    .startingAt(ScrollPosition.keyset());\nwhile (it.hasNext()) handle(it.next());", l:"java" },
+  "p05": { t:"이메일처럼 바뀌지 않는 키", d:"업무 키에 Hibernate 의 <code>@NaturalId</code> 를 붙이면 그 키로 찾는 전용 조회가 생깁니다. 같은 영속성 컨텍스트에서는 이메일로 다시 찾아도 이미 읽은 엔티티를 씁니다.", c:"Member m = em.unwrap(Session.class)\n    .bySimpleNaturalId(Member.class)\n    .load(\"kim@example.com\");", l:"java" },
+  "p06": { t:"바뀐 컬럼만 UPDATE", d:"Hibernate 는 한 칸만 바꿔도 모든 컬럼을 SET 에 넣습니다. 컬럼이 많거나 인덱스가 많은 테이블은 <code>@DynamicUpdate</code> 로 바뀐 컬럼만 보내게 할 수 있습니다. SQL 모양이 늘어나므로 넓은 테이블에만 씁니다.", c:"@Entity\n@DynamicUpdate\npublic class Product { /* ... */ }", l:"java" },
+  "p09": { t:"DB 를 작업 큐로 쓰는 한 줄", d:"여러 워커가 같은 행을 기다리지 않고 각자 다른 행을 집어 가게 하려면 <code>SKIP LOCKED</code> 를 씁니다. MySQL 8.0, PostgreSQL 9.5, MariaDB 10.6 이상에서 됩니다. 트랜잭션 안에서 실행해야 합니다.", c:"SELECT id FROM job\n WHERE status = 'READY'\n ORDER BY id\n LIMIT 10\n FOR UPDATE SKIP LOCKED;", l:"sql" },
+  /* MyBatis */
+  "m11": { t:"1차 캐시가 옛 값을 줄 때", d:"같은 세션에서 같은 SQL 을 두 번 부르면 MyBatis 는 첫 결과를 돌려줍니다. 한 트랜잭션에서 다른 경로로 바뀐 값을 다시 읽어야 한다면 범위를 문장 단위로 줄입니다.", c:"mybatis:\n  configuration:\n    local-cache-scope: statement", l:"yaml" },
+  "m13": { t:"DB 제품별 SQL 을 한 매퍼에", d:"<code>VendorDatabaseIdProvider</code> 를 빈으로 등록하고 제품 이름과 별칭(예: Oracle=oracle)을 속성으로 넣으면 같은 id 의 문장을 DB 별로 나눠 둘 수 있습니다. 맞는 <code>databaseId</code> 문장이 우선이고, 없으면 표시 없는 문장이 쓰입니다.", c:"<select id=\"now\" resultType=\"string\" databaseId=\"oracle\">\n  SELECT SYSDATE FROM DUAL\n</select>\n<select id=\"now\" resultType=\"string\">\n  SELECT NOW()\n</select>", l:"xml" },
+  /* 보안 */
+  "s10": { t:"403 의 이유를 로그로 보기", d:"어느 필터가 막았는지 짐작하지 말고 이 로거를 TRACE 로 올립니다. 요청이 지나간 필터 순서와 거부한 필터가 차례로 찍힙니다. 민감한 정보가 섞일 수 있으니 개발 환경에서만 켭니다.", c:"logging:\n  level:\n    org.springframework.security: TRACE", l:"yaml" },
+  /* 도구 */
+  "t03": { t:"PATCH 는 readerForUpdating", d:"부분 수정 요청을 새 DTO 로 읽으면 안 보낸 필드와 null 을 구분하기 어렵습니다. 기존 객체 위에 덮어 읽으면 JSON 에 있는 필드만 바뀝니다. 외부에서 바꾸면 안 되는 필드가 없는 DTO 에만 씁니다.", c:"ProfileDto current = service.load(id);\nmapper.readerForUpdating(current).readValue(patchJson);", l:"java" },
+  "t09": { t:"테스트 클래스를 병렬로", d:"JUnit 5는 설정 파일만으로 병렬 실행이 됩니다. 아래처럼 클래스끼리만 병렬로 두면 한 클래스 안의 순서는 유지되어 도입이 쉽습니다. 공유 DB 나 정적 상태를 쓰는 테스트는 먼저 분리해야 합니다.", c:"# src/test/resources/junit-platform.properties\njunit.jupiter.execution.parallel.enabled=true\njunit.jupiter.execution.parallel.mode.default=same_thread\njunit.jupiter.execution.parallel.mode.classes.default=concurrent", l:"properties" },
+  /* 로깅 */
+  "lg04": { t:"어느 jar 에서 왔는지 확정하기", d:"같은 클래스가 여러 jar 에 있으면 의존성 목록만으로는 실제로 쓰인 쪽을 알 수 없습니다. JVM 이 클래스를 읽을 때의 출처를 남기면 바로 보입니다.", c:"java -Xlog:class+load:file=classes.txt -jar app.jar\ngrep \"org.slf4j.LoggerFactory\" classes.txt", l:"bash" },
+  "lg12": { t:"근본 원인을 맨 위로", d:"Logback 의 기본 출력은 바깥 예외부터라 진짜 원인이 맨 아래에 있습니다. <code>%rEx</code> 를 쓰면 근본 원인이 먼저 나와, 로그가 잘려도 중요한 부분이 남습니다.", c:"<pattern>%d %-5level %logger{36} - %msg%n%rEx</pattern>", l:"xml" },
+  /* JavaFX */
+  "x02": { t:"창을 닫아도 앱은 남기기", d:"트레이 앱처럼 마지막 창을 닫아도 계속 떠 있어야 한다면 자동 종료를 끕니다. 대신 끝낼 때 <code>Platform.exit()</code> 를 직접 불러야 합니다.", c:"Platform.setImplicitExit(false);", l:"java" },
+  "x11": { t:"행 높이를 고정하면 가벼워집니다", d:"<code>TableView</code> 와 <code>ListView</code> 는 행 높이를 모르면 셀을 재면서 스크롤 위치를 계산합니다. 모든 행의 높이가 같다면 값을 정해 주어 그 계산을 없앱니다.", c:"table.setFixedCellSize(28);", l:"java" },
+  /* 대용량 */
+  "k04": { t:"큰 키를 안전하게 찾기", d:"운영 Redis 에서 <code>KEYS *</code> 는 서버를 멈춥니다. <code>redis-cli</code> 의 아래 옵션은 <code>SCAN</code> 으로 나눠 훑으면서 자료형별로 가장 큰 키를 알려 줍니다. <code>-i</code> 로 쉬는 시간을 둘 수 있습니다.", c:"redis-cli --bigkeys -i 0.1\nredis-cli --memkeys -i 0.1", l:"bash" },
+  "k09": { t:"특정 시각부터 다시 소비", d:"배포 실수로 메시지를 잘못 처리했다면 컨슈머를 멈추고 오프셋을 시각 기준으로 되돌립니다. <code>--dry-run</code> 으로 결과를 먼저 보고 <code>--execute</code> 로 적용합니다. 소비 로직은 멱등이어야 합니다.", c:"kafka-consumer-groups.sh --bootstrap-server localhost:9092 \\\n  --group order-worker --topic orders \\\n  --reset-offsets --to-datetime 2026-01-10T09:00:00.000 --dry-run", l:"bash" },
+  "k15": { t:"느려질수록 덜 때리는 함정", d:"응답을 받아야 다음 요청을 보내는 방식은 서버가 느려지면 부하도 같이 줄어 지연이 실제보다 좋게 나옵니다. k6 에서는 초당 요청 수를 고정하는 실행기를 씁니다.", c:"scenarios: { api: {\n  executor: 'constant-arrival-rate',\n  rate: 500, timeUnit: '1s', duration: '3m',\n  preAllocatedVUs: 200, maxVUs: 1000 } }", l:"js" },
+  /* 깊이 */
+  "z01": { t:"코드 캐시가 찼는지 보기", d:"오래 뜬 서버가 이유 없이 느려졌다면 JIT 결과를 담는 코드 캐시를 확인합니다. 가득 차면 새 컴파일이 멈춥니다. 부족하면 <code>-XX:ReservedCodeCacheSize</code> 로 늘립니다.", c:"jcmd <pid> Compiler.codecache", l:"bash" },
+  "z03": { t:"동시성 가설은 jcstress 로", d:"일반 단위 테스트는 메모리 순서 버그를 거의 잡지 못합니다. OpenJDK 의 <code>jcstress</code> 는 두 스레드의 짧은 코드를 아주 많이 겹쳐 돌려 나올 수 있는 결과를 통계로 보여 줍니다." },
+  "z07": { t:"힙덤프를 압축해서 뜨기", d:"수 GB 짜리 덤프는 디스크가 먼저 찹니다. JDK 15부터 <code>-gz</code> 로 압축하며 뜰 수 있고, Eclipse MAT 는 압축된 파일도 엽니다. 뜨는 동안 앱이 멈추는 점은 같습니다.", c:"jcmd <pid> GC.heap_dump -gz=1 /tmp/heap.hprof.gz", l:"bash" },
+  "op02": { t:"CPU 를 먹는 스레드 짚기", d:"리눅스에서 스레드별 CPU 를 본 뒤 그 번호를 16진수로 바꾸면 스레드 덤프의 <code>nid</code> 와 맞습니다. 무거운 스레드의 코드 위치를 바로 찾을 수 있습니다. 덤프가 nid 를 10진수로 찍는 JDK 라면 바꾸지 않고 찾습니다.", c:"top -H -p <pid>\nprintf '0x%x\\n' 12345\njcmd <pid> Thread.print | grep -A 20 'nid=0x3039'", l:"bash" },
+};

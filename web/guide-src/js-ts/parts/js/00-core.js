@@ -172,6 +172,7 @@ const TAB_KW = {
   pf:"프론트실무 프런트엔드 frontend 실서비스 운영 트러블슈팅 troubleshooting 장애 성능 보안 신입 Core Web Vitals CWV LCP INP CLS TTFB FID web-vitals RUM p75 Lighthouse 번들 bundle 다이어트 visualizer 코드스플리팅 code splitting lazy dynamic import 트리셰이킹 tree-shaking size-limit API 계층 fetch 래퍼 AbortController 타임아웃 재시도 백오프 401 토큰 재발급 refresh 레이스 race condition 경쟁상태 중복제출 멱등 idempotency 낙관적업데이트 useOptimistic TanStack Query 리액트쿼리 staleTime gcTime invalidate 무효화 무한스크롤 페이지네이션 zod react-hook-form 폼검증 서버검증 XSS CSRF CSP DOMPurify HttpOnly 쿠키 localStorage SameSite Sentry 센트리 소스맵 sourcemap 에러바운더리 메모리누수 memory leak 힙스냅샷 heap snapshot detached MemLab 접근성 a11y aria axe 포커스 dialog 모달 대비 Intl 시간대 timezone UTC Temporal 통화 다국어 i18n 모노레포 monorepo pnpm workspace tsconfig paths references 환경변수 VITE_ NEXT_PUBLIC_ 코드리뷰 체크리스트 배포 프론트트러블슈팅 프론트엔드실무 프론트 실무",
   sq:"스택 stack 큐 queue 덱 deque 데크 디큐 우선순위큐 priority queue 힙 heap 이진힙 binary heap 원형버퍼 circular buffer ring buffer 링버퍼 shift unshift push pop at(-1) peek FIFO LIFO denque yocto-queue mnemonist tinyqueue datastructures-js p-limit p-queue fastq 동시성제한 concurrency 채널 channel async queue 비동기큐 배압 backpressure highWaterMark drain Streams ReadableStream AbortController AbortSignal 이벤트루프 event loop 마이크로태스크 microtask nextTick setImmediate Worker worker_threads MessageChannel MessagePort SharedArrayBuffer Atomics SPSC 생산자소비자 producer consumer poison pill 단조스택 monotonic stack 단조덱 sliding window 슬라이딩윈도우 BFS 0-1 BFS 다익스트라 dijkstra top-k undo redo toSorted toReversed toSpliced with elements kind HOLEY PACKED_SMI 레이트리미터 rate limiter 재시도 retry backoff 배치 batch 스텍 큐스택 덱큐",
   struct:"프로젝트 구조 프로젝트구조 폴더 구조 폴더구조 디렉터리 디렉토리 directory layout 레이아웃 project structure folder structure src 폴더 package.json tsconfig paths 경로 별칭 alias imports 필드 subpath imports project references tsc -b composite 종류별 기능별 by type by feature features 폴더 Feature-Sliced Design FSD 피처 슬라이스 app pages widgets entities shared 공개 API index.ts 배럴 barrel Vue 구조 views composables stores Pinia Nuxt Next.js App Router app 폴더 route group 라우트 그룹 비공개 폴더 _components server-only use client Express 구조 Hono 구조 NestJS 모듈 modules routes service repository 계층별 Electron 구조 main preload renderer shared Tauri src-tauri 모노레포 monorepo pnpm workspace workspace:* Turborepo turbo 캐시 apps packages 내부 패키지 라이브러리 exports 필드 ERR_PACKAGE_PATH_NOT_EXPORTED ESM CJS 이중 배포 dual package require(esm) tsup tsdown publint attw 테스트 위치 .test.ts e2e 폴더 vitest include playwright .env .env.example env-file 설정 파일 위치 eslint.config.js no-restricted-imports eslint-plugin-boundaries dependency-cruiser depcruise Steiger 구조 규칙 강제 순환 의존 프로잭트 구조 폴더구조 잡기",
+  smooth:"웹성능 성능 최적화 버벅임 버벅거림 끊김 렉 랙 느림 느려요 프레임 프레임드랍 프레임드롭 frame drop jank fps 60fps 120hz 16.7ms 렌더링 rendering 레이아웃 layout reflow 리플로우 repaint 페인트 합성 composite transform opacity will-change contain 스래싱 thrashing 긴작업 long task LoAF long animation frames scheduler.yield setTimeout web worker 워커 passive 스크롤 scroll throttle 스로틀 debounce 디바운스 requestAnimationFrame rAF IntersectionObserver content-visibility 가상스크롤 virtual scroll 이미지 lazy AVIF WebP fetchpriority 코드분할 메모리 메모리누수 memory leak heap snapshot AbortController WeakMap LCP INP CLS web-vitals devtools performance 개발자도구",
 };
 const FIND_CHIPS = ["JWT 인증 만들기","이벤트 루프 순서","제네릭","유틸리티 타입",
                     "스트림으로 큰 파일","메모리 누수 잡기","NestJS 트랜잭션","FlatList 성능",
@@ -358,6 +359,18 @@ const SEC_KW = {
   ps08:"라이브러리 npm 패키지 exports 필드 ERR_PACKAGE_PATH_NOT_EXPORTED types 조건 files sideEffects ESM 전용 CJS 이중 배포 dual package hazard require(esm) tsup tsdown publint attw",
   ps09:"테스트 위치 colocation test.ts spec.ts e2e 폴더 vitest include playwright testDir 설정 파일 eslint.config.js prettier .env .env.example env-file gitignore",
   ps10:"요약 권장 구조 결정 no-restricted-imports eslint-plugin-boundaries Nx enforce-module-boundaries dependency-cruiser depcruise no-circular Steiger FSD 린터 구조 규칙 강제",
+  sm01:"버벅임 끊김 프레임 frame drop jank fps 60hz 120hz 16.7ms 8.3ms 주사율 플립북 렉",
+  sm02:"데모 fps 측정 메인스레드 main thread 막기 left transform 애니메이션 animate 합성스레드 compositor 공 슬라이더",
+  sm03:"렌더링 파이프라인 스타일 레이아웃 페인트 합성 reflow repaint composite contain will-change paint flashing layer 레이어",
+  sm04:"devtools performance 개발자도구 녹화 긴작업 long task 50ms bottom-up self time LoAF long animation frames flame chart cpu throttling",
+  sm05:"레이아웃 스래싱 thrashing forced reflow 강제 offsetWidth getBoundingClientRect ResizeObserver 읽기 쓰기 배치 느린 반복문",
+  sm06:"긴작업 쪼개기 scheduler.yield yieldToMain setTimeout requestIdleCallback web worker 워커 postMessage transferable 멀티스레드 청크",
+  sm07:"스크롤 scroll 입력 passive throttle 스로틀 debounce 디바운스 requestAnimationFrame rAF IntersectionObserver content-visibility contain-intrinsic-size touchmove wheel",
+  sm08:"가상스크롤 virtual scroll virtualization windowing 대량 목록 리스트 표 5만줄 tanstack virtual dom 노드수 aria-rowcount",
+  sm09:"이미지 image width height lazy loading AVIF WebP srcset sizes fetchpriority 폰트 글꼴 font-display unicode-range 코드분할 dynamic import 번들",
+  sm10:"메모리 누수 memory leak heap snapshot 스냅샷 detached dom 분리된 리스너 타이머 setInterval 캐시 AbortController WeakMap retainers GC revokeObjectURL",
+  sm11:"LCP INP CLS core web vitals 2.5초 200ms 0.1 web-vitals 측정 performance.measure RUM CrUX pagespeed p75 실사용자",
+  sm12:"점검표 체크리스트 증상 해결 느려요 끊겨요 밀려요 ai 질문 프롬프트 챗gpt 클로드 물어보기 디버깅 순서",
 };
 let FIDX = null;
 
