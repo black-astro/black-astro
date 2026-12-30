@@ -75,14 +75,13 @@
         const t = bd.firstChild; if (t && t.nodeType === 3) t.data = t.data.replace(/^\s*[—–-]\s*/, "");
         plain(b); e.appendChild(bd);
       });
-      const foot = Q(":scope > .lx-foot", s), p = PRO[s.id];
-      const pts = foot ? points(s) : [];
+      const p = PRO[s.id], pts = points(s);
       if (pts.length > 1){
         const u = document.createElement("div"); u.className = "lx-pts"; u.innerHTML = "<b>확인할 점</b><ul></ul>";
         pts.forEach(t => { const li = document.createElement("li"); li.textContent = t; u.lastChild.appendChild(li); });
-        foot.before(u);
+        s.appendChild(u);
       }
-      if (p && p.t && p.d && foot){
+      if (p && p.t && p.d){
         const a = document.createElement("details"); a.className = "lx-pro";
         a.innerHTML = '<summary><span class="hd">더 알아보기</span> <span class="tt"></span></summary><p>' + p.d + "</p>";
         Q(".tt", a).textContent = p.t;
@@ -90,7 +89,7 @@
           const pre = document.createElement("pre"), c = document.createElement("code"); pre.className = "code"; pre.dataset.lang = p.l || "";
           c.textContent = p.c; pre.appendChild(c); a.appendChild(pre);
         }
-        foot.before(a);
+        s.appendChild(a);
       }
     });
     // 이전 장 · 다음 장
@@ -107,16 +106,15 @@
   });
 
   /* ---------- ② 지금 읽는 곳 ----------
-     화면 위쪽 1/4 선을 지난 마지막 제목이 "지금". 절이 바뀔 때만 목차를 다시 그린다. */
+     화면 위쪽 1/4 선을 지난 마지막 제목이 "지금". 절이 바뀔 때만 목차를 다시 그린다.
+     목차 자체는 굴리지 않는다 — 표시만 바꾸고 위치는 읽는 사람이 정한다. */
   const toc = Q("#lxToc");
-  let now = null, sub = null, tick = 0, hold = false, hover = false;
-  if (toc){
-    // 사용자가 직접 굴린 목차는 끌어당기지 않는다 — 링크를 누르거나 장을 바꾸면 다시 따라간다
-    ["wheel", "touchmove"].forEach(ev => toc.addEventListener(ev, () => { hold = true; }, { passive:true }));
-    toc.addEventListener("pointerdown", e => { if (!e.target.closest("a")) hold = true; }, { passive:true });
-    toc.addEventListener("pointerenter", () => { hover = true; }); toc.addEventListener("pointerleave", () => { hover = false; });
-    toc.addEventListener("click", e => { if (e.target.closest("a")) hold = false; });
-  }
+  let now = null, sub = null, tick = 0;
+  // 양옆 목차는 자기 안에 굴릴 내용이 있을 때만 스크롤을 가둔다. 다 보이는 목차 위에서는 본문이 굴러야 한다
+  QA("nav.side.lx-side").forEach(n => {
+    const fit = () => { n.style.overscrollBehaviorY = n.scrollHeight > n.clientHeight + 1 ? "" : "auto"; };
+    n.addEventListener("pointerenter", fit); n.addEventListener("click", () => requestAnimationFrame(fit)); addEventListener("resize", fit); fit();
+  });
   function where(){
     tick = 0;
     const pane = Q("main .pane.on"); if (!pane) return;
@@ -134,10 +132,6 @@
           const d = document.createElement("div"); d.className = "lx-subs";
           hs.forEach(h => { const l = document.createElement("a"); l.href = "#" + h.id; const c = h.cloneNode(true); QA(".lvl, .lx-say", c).forEach(x => x.remove()); l.textContent = clean(c.textContent); d.appendChild(l); });
           a.after(d);
-        }
-        if (!hold && !hover && toc.scrollHeight > toc.clientHeight){
-          const r = a.getBoundingClientRect(), t = toc.getBoundingClientRect();
-          if (r.top < t.top || r.bottom > t.bottom - 60) toc.scrollTop += r.top - t.top - t.height * .3;
         }
       }
       LX.crumb && LX.crumb(pane.id.replace("pane-", ""), s ? Q(".sec-head h2", s).dataset.n + ". " + LX.titleOf(s) : "");
@@ -176,7 +170,7 @@
   }
   const sw0 = window.switchTab;
   if (typeof sw0 === "function"){
-    window.switchTab = function(){ hold = false; const r = sw0.apply(this, arguments); scrollTo({ top:0, behavior:"instant" }); now = undefined; where(); setTimeout(() => tidy(Q("main .pane.on")), 30); return r; };
+    window.switchTab = function(){ const r = sw0.apply(this, arguments); scrollTo({ top:0, behavior:"instant" }); if (toc) toc.scrollTop = 0; now = undefined; where(); setTimeout(() => tidy(Q("main .pane.on")), 30); return r; };
     window.switchTab.lxWrapped = true;
   }
 

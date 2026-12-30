@@ -1,10 +1,10 @@
 /* ================================================================
    학습 레이어 (2026-10 개편) — java · python · kotlin · js-ts
    ----------------------------------------------------------------
-   ① 섹션마다 읽기 시간 · "다 읽음" 표시 · 끝에 "다음 섹션" 이동
-   ② 사이드바 탭 진도 막대 · 다 읽은 탭 표시
-   ③ 읽기 도구: 글자 크기 · 집중 모드 · 진도 초기화
-   ④ 지난번 읽던 곳 이어 읽기 (주소에 #조각이 없을 때만 제안)
+   ① 섹션마다 읽기 시간
+   ② 사이드바에서 지금 장 표시
+   ③ 읽기 도구: 글자 크기 · 집중 모드
+   ④ (없음) 읽음 표시 · 진도 · 이어 읽기는 2026-12 에 뺐다. 읽던 위치를 저장하지 않는다
    ⑤ 그림 크게 보기 · 화면 밖 그림 애니메이션 정지
    ⑥ [ / ] 키로 이전 · 다음 섹션
    저장은 localStorage 한 키(st:<가이드>)만 쓰고, 막혀 있어도 화면은 정상 동작한다.
@@ -17,14 +17,13 @@
   const KEY = "st:" + GUIDE;
 
   /* ---------- 저장 ---------- */
-  let S = { done:{}, last:null, fs:"m", focus:false };
+  let S = {};
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch(e){}
-  if (!S.done || typeof S.done !== "object") S.done = {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} };
+  // 예전에 쌓인 읽음 · 읽던 위치 기록은 지운다
+  if ("done" in S || "last" in S){ ["done", "last", "fs", "focus"].forEach(k => delete S[k]); save(); }
 
   const secs = QA("main section.sec[id]");
-  const paneOf = s => s.closest(".pane");
-  const tabOf = s => (paneOf(s)?.id || "").replace(/^pane-/, "");
   // h2 에 주입된 난이도 배지(.lvl)는 빼고 제목 글자만
   const titleOf = s => {
     const h = Q(".sec-head h2", s);
@@ -33,8 +32,6 @@
     c.querySelectorAll(".lvl").forEach(x => x.remove());
     return c.textContent.replace(/\s+/g, " ").trim();
   };
-  const tabLabel = t => (typeof TAB_LABEL === "object" && TAB_LABEL[t]) || t;
-  const tabOrder = QA(".tabbar .tabrow button[data-t]").map(b => b.dataset.t);
 
   /* ---------- ① 섹션 머리 · 꼬리 ---------- */
   // 한국어 본문 분당 약 450자, 코드는 줄당 3초로 어림
@@ -44,81 +41,26 @@
     for (const p of QA("pre", s)) code += p.textContent.split("\n").length;
     return Math.max(1, Math.round(text / 450 + code * 3 / 60));
   }
-  function doneBtn(id, big){
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "lx-done"; b.dataset.sec = id;
-    b.textContent = big ? "이 절을 읽었습니다" : "다 읽음";
-    b.title = "다 읽은 섹션으로 표시 (다시 누르면 취소)";
-    return b;
-  }
-  secs.forEach((s, i) => {
+  secs.forEach(s => {
     const head = Q(".sec-head", s);
     if (!head || Q(".lx-meta", head)) return;
     const meta = document.createElement("span");
     meta.className = "lx-meta";
     meta.innerHTML = '<span class="rt">약 ' + minutes(s) + "분</span>";
     (Q("h2", head) || head.lastElementChild).after(meta);
-
-    const foot = document.createElement("div");
-    foot.className = "lx-foot";
-    foot.appendChild(doneBtn(s.id, true));
-    s.appendChild(foot);
   });
-  function esc(t){ return String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-  document.addEventListener("click", e => {
-    const b = e.target.closest(".lx-done");
-    if (!b) return;
-    const id = b.dataset.sec;
-    if (S.done[id]) delete S.done[id]; else S.done[id] = 1;
-    save(); paint();
-  });
-
-  /* ---------- ② 진도 표시 ---------- (막대 · 목차 머리는 13-chrome.html 이 미리 만든다) */
-  function paint(){
-    const byTab = {};
-    for (const s of secs){
-      const t = tabOf(s), d = !!S.done[s.id];
-      (byTab[t] ||= { n:0, d:0 }).n++;
-      if (d) byTab[t].d++;
-      s.classList.toggle("is-done", d);
-      QA('.lx-done[data-sec="' + s.id + '"]', s).forEach(b => {
-        b.setAttribute("aria-pressed", d ? "true" : "false");
-        b.textContent = b.closest(".lx-foot") ? (d ? "읽었습니다" : "이 절을 읽었습니다") : (d ? "읽음" : "다 읽음");
-      });
-    }
-    QA("nav.side a[href^='#']").forEach(a => a.classList.toggle("done", !!S.done[a.getAttribute("href").slice(1)]));
-    QA("nav.side .navset[data-nav]").forEach(n => {
-      const c = byTab[n.dataset.nav] || { n:0, d:0 };
-      const p = Q(".lx-prog", n);
-      p.style.setProperty("--p", c.n ? c.d / c.n : 0);
-      p.lastElementChild.innerHTML = "<b>" + c.d + "</b> / " + c.n;
-      p.title = "이 탭 진도 " + c.d + " / " + c.n + " 섹션";
-    });
-    QA(".tabbar button[data-t]").forEach(b => {
-      const c = byTab[b.dataset.t];
-      b.classList.toggle("tab-done", !!c && c.n > 0 && c.d === c.n);
-    });
-    sideUpdate(byTab);
-    const tot = secs.length, dn = secs.filter(s => S.done[s.id]).length, pct = tot ? Math.round(dn / tot * 100) : 0;
-    const sum = Q(".lx-pop .lx-sum");
-    if (sum) sum.innerHTML = "이 가이드 <b>" + dn + " / " + tot + "</b> 절을 읽었습니다.";
-    const pc = Q(".lx-pop .lx-pct"); if (pc) pc.textContent = pct + "%";
-    const pb = Q(".lx-pop .lx-pbar i"); if (pb) pb.style.transform = "scaleX(" + (tot ? dn / tot : 0) + ")";
-  }
-
   /* ---------- ②-b 사이드바 ----------
      그룹 → 탭 → 목차 3단 구성은 13-chrome.html 이 사이드바 마크업 바로 뒤에서 한다(첫 그리기 전).
-     여기서는 진도 반영 · 탭 전환 감싸기 · 읽는 섹션 따라가기만. */
+     여기서는 지금 장 표시와 탭 전환 감싸기만. */
   const side = Q("nav.side");
   const grpBtns = QA("nav.side .navgrp button[data-g]");
-  const tabBtns = QA(".tabbar .tabrow button[data-t]");
   (function sideNav(){
     if (!side || !grpBtns.length) return;
     // 탭이 바뀔 때 펼친 그룹 · 현재 탭 갱신
     const orig = window.switchTab;
     if (typeof orig === "function" && !orig.lxWrapped){
       window.switchTab = function(name){
-        const r = orig.apply(this, arguments); paint();
+        const r = orig.apply(this, arguments); sideUpdate();
         // 새로 연 탭의 읽는 법 * (탭마다 한 번) — 전환이 끝난 뒤 한가할 때 훑어 탭 전환을 늦추지 않는다
         const pane = Q(".pane.on");
         (window.requestIdleCallback || (f => setTimeout(f, 60)))(() => { try { sayPane(pane); } catch(e){} }, { timeout:800 });
@@ -127,26 +69,19 @@
       window.switchTab.lxWrapped = true;
     }
   })();
-  function sideUpdate(byTab){
+  function sideUpdate(){
     if (!side) return;
     const cur = typeof currentTab === "string" ? currentTab : (Q(".pane.on")?.id || "").replace(/^pane-/, "");
     QA("nav.side .lx-tabs button").forEach(t => {
-      const c = byTab[t.dataset.t] || { n:0, d:0 };
       const on = t.dataset.t === cur;
-      t.classList.toggle("on", on);
-      t.setAttribute("aria-current", on ? "page" : "false");
-      t.classList.toggle("full", c.n > 0 && c.d === c.n);
-      Q(".fr", t).textContent = c.d ? c.d + "/" + c.n : "";
-      t.title = Q(".nm", t).textContent + " — " + c.n + "개 절" + (c.d ? ", " + c.d + "개 읽음" : "");
+      t.classList.toggle("on", on); t.setAttribute("aria-current", on ? "page" : "false");
     });
   }
 
   /* ---------- ②-c 테마 · ③ 읽기 설정 ----------
-     버튼 · 설정 창 · 적용(applyPrefs)은 13-chrome.html 이 한다. 진도가 걸린 두 가지만 훅으로 받는다. */
+     버튼 · 설정 창 · 적용(applyPrefs)은 13-chrome.html 이 한다. */
   const LX = window.LX || (window.LX = {});
   const applyPrefs = () => { if (typeof LX.applyPrefs === "function") LX.applyPrefs(); };
-  LX.onReset = () => { S.done = {}; save(); };
-  LX.onPrefs = () => paint();
   LX.study = S; LX.saveStudy = save; LX.titleOf = titleOf;
 
   /* ---------- ③-b 언어 비교 화살표 ----------
@@ -263,33 +198,6 @@
     sayPane(Q(".pane.on"));
   }
 
-  /* ---------- ④ 이어 읽기 ---------- */
-  (function resume(){
-    const last = S.last && document.getElementById(S.last);
-    const hashed = location.hash.length > 1;
-    if (last && !hashed && last.matches("section.sec")){
-      const t = document.createElement("div");
-      t.className = "lx-resume"; t.setAttribute("role", "status");
-      t.innerHTML = '<span>지난번 읽던 곳 · <b></b></span>' +
-        '<button type="button" class="go">이어 읽기</button><button type="button" class="no">닫기</button>';
-      Q("b", t).textContent = tabLabel(tabOf(last)).replace(/^\S+\s/, "") + " — " + titleOf(last);
-      document.body.appendChild(t);
-      const close = () => t.remove();
-      Q(".go", t).onclick = () => { close(); if (typeof goSec === "function") goSec(last.id); };
-      Q(".no", t).onclick = close;
-      setTimeout(close, 14000);
-    }
-    // 지금 읽는 섹션을 기억한다 — 스크롤이 멈추고 1.2초 뒤 한 번만
-    let tm = 0;
-    addEventListener("scroll", () => {
-      clearTimeout(tm);
-      tm = setTimeout(() => {
-        const id = decodeURIComponent(location.hash.slice(1));
-        if (id && id !== S.last && document.getElementById(id)?.matches("section.sec")){ S.last = id; save(); }
-      }, 1200);
-    }, { passive:true });
-  })();
-
   /* ---------- ⑤ 그림: 크게 보기 · 화면 밖 정지 ---------- */
   QA(".diag").forEach(d => {
     if (!Q("svg", d) || Q(".lx-zoom", d)) return;
@@ -395,5 +303,5 @@
   });
 
   applyPrefs();
-  paint();
+  sideUpdate();
 })();

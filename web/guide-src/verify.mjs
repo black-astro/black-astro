@@ -90,8 +90,16 @@ for (const g of GUIDES) {
   // 딥링크 — 숨은 탭(.pane{display:none}) 안의 섹션은 탭부터 열어야 갈 수 있다
   if (!html.includes('const pane = el.closest(".pane")'))
     err.push('goSec 이 탭을 열지 않음 → 다른 탭 섹션 링크가 맨 위로 튄다')
-  if (!html.includes('function hashId()') || !html.includes('function openHash()'))
+  // 첫 진입의 #절은 <head> 가 LX_OPEN 에 담고 주소에서 지운 뒤, openHash 가 그 절을 연다
+  if (!html.includes('window.LX_OPEN=n==="navigate"?h:""') || !html.includes('hashId(window.LX_OPEN || "")') || !html.includes('function openHash()'))
     err.push('첫 진입 #해시 처리 없음 → 공유 링크가 그 섹션을 못 연다')
+  // 읽던 위치는 저장하지 않는다 — 언제 열어도(새로고침 포함) 맨 위에서 시작
+  if (!html.includes('history.scrollRestoration="manual"') || /replaceState\(null, "", "#" \+ id\)/.test(html))
+    err.push('스크롤 위치가 주소나 브라우저에 남음 → 새로고침하면 맨 위가 아니라 읽던 자리로 튄다')
+  if (/pre\.code\{[^}]*overscroll-behavior(-y)?:contain/.test(html))
+    err.push('코드 상자가 스크롤을 가둠 → 좁은 화면에서 코드 위에 손가락을 대면 페이지가 멈춘다')
+  if (/lx-resume|lx-done|이 절을 읽었습니다/.test(html))
+    err.push('읽음 표시 · 이어 읽기 기능이 남아 있음 (2026-12 에 뺀 기능)')
 
   // 검색 하이라이트 — 이스케이프한 뒤에 찾으면 엔티티·태그가 쪼개진다
   if (html.includes('let out = fEsc(text);'))

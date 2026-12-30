@@ -710,24 +710,23 @@ document.addEventListener("click", e => {
   if (!a) return;
   const id = a.getAttribute("href").slice(1);
   if (!id || !document.getElementById(id)) return;
-  e.preventDefault();
-  try { history.replaceState(null, "", "#" + id); } catch(err){}
+  e.preventDefault();                      // 주소에는 남기지 않는다 — 새로고침하면 맨 위에서 시작
   setTimeout(() => goSec(id), 0);          // 목차 시트가 먼저 닫히도록 한 틱 양보
 });
 /* 주소창의 #조각. 한글 앵커가 %ED.. 로 들어오므로 되돌려 읽는다
    (망가진 시퀀스면 원문 그대로 쓴다 — 던지게 두면 이동 자체가 죽는다) */
-function hashId(){
-  const raw = location.hash.slice(1);
+function hashId(raw){
   try { return decodeURIComponent(raw); } catch(e){ return raw; }
 }
 window.addEventListener("hashchange", () => {
-  const id = hashId();
+  const id = hashId(location.hash.slice(1));
+  try { history.replaceState(null, "", location.pathname + location.search); } catch(e){}
   if (id && document.getElementById(id)) goSec(id);
 });
-/* 첫 진입 때의 #조각 — 공유받은 링크를 그 섹션까지 열어 준다.
-   탭 복원(99-init)보다 뒤여야 해시가 이기므로 마지막 스크립트까지 기다린다. */
+/* 다른 문서의 링크로 들어온 첫 진입에서만 그 절을 연다(00-head 가 LX_OPEN 에 담아 둔다).
+   스크롤 위치는 저장하지 않는다 — 평소에는 늘 맨 위에서 시작한다. */
 (function openHash(){
-  const go = () => { const id = hashId(); if (id && document.getElementById(id)) goSec(id); };
+  const go = () => { const id = hashId(window.LX_OPEN || ""); if (id && document.getElementById(id)) goSec(id); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go, {once:true});
   else go();
 })();
@@ -790,13 +789,6 @@ function setCode(sel, text){
       if (!e.isIntersecting) return;
       const id = e.target.id;
       links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + id));
-      /* 주소도 지금 섹션으로 맞춘다 — 주소창을 복사해 보내면
-         받는 쪽이 그 탭 그 자리에서 시작한다.
-         이미 돌고 있는 관찰기에 얹은 것이라 스크롤 비용은 늘지 않는다.
-         replaceState 라 뒤로 가기 기록도 쌓이지 않는다. */
-      if ("#" + id !== location.hash){
-        try { history.replaceState(null, "", "#" + id); } catch(err){}
-      }
     });
   }, {rootMargin:"-25% 0px -65% 0px"});
   secs.forEach(s => { if (s.id) spy.observe(s); });
